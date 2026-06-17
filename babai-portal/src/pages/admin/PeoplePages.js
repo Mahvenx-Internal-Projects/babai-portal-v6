@@ -6,6 +6,7 @@ import {
   Toggle, useToast, Alert, Spinner, ErrorState, ConfirmDialog, CLR
 } from '../../components/ui';
 import { PageHeader } from '../../components/layout';
+import { translateToTelugu } from "../../utils/translate";
 
 // ── ORDERS ────────────────────────────────────────────────────
 export function OrdersPage() {
@@ -200,22 +201,92 @@ export function ServicesPage() {
   const [confirm,  setConfirm]  = useState(null);
   const { toast, ToastContainer } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setServices(unwrap(await servicesAPI.list())); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+const load = useCallback(async () => {
+
+  setLoading(true);
+  setError("");
+
+  try {
+    const res = await servicesAPI.list();
+
+    const data = res?.data?.items || res?.items || [];
+
+    setServices(data);
+  } catch (e) {
+
+    setError(e?.response?.data?.message || "Failed");
+  } finally {
+    setLoading(false);
+  }
+}, []);
+useEffect(() => {
+  load();
+}, [load]);
 
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v==='object'&&v?.target ? v.target.value : v }));
+  const handleNameEnChange = async (e) => {
+  const value = e.target.value;
 
+  setForm(p => ({
+    ...p,
+    nameEn: value
+  }));
+
+  if (!value.trim()) {
+    setForm(p => ({
+      ...p,
+      nameTe: ""
+    }));
+    return;
+  }
+
+  const telugu = await translateToTelugu(value);
+
+  setForm(p => ({
+    ...p,
+    nameTe: telugu
+  }));
+};
   const openAdd  = () => { setEditItem(null); setForm({ emoji:'🔧', isActive:true }); setShowModal(true); };
-  const openEdit = s => {
-    setEditItem(s);
-    setForm({ nameEn:s.nameEn||s.name||'', nameTe:s.nameTe||'', emoji:s.emoji||'🔧', price:s.price||'', mrp:s.mrp||'', category:s.category||'', duration:s.duration||s.durationLabel||'', description:s.description||'', imageUrl:s.imageUrl||'', isActive:s.isActive!==false });
-    setShowModal(true);
-  };
+ const openEdit = s => {
+  setEditItem(s);
+
+  setForm({
+    nameEn: s.nameEn || s.NameEn || '',
+    nameTe: s.nameTe || s.NameTe || '',
+
+    emoji: s.emoji || s.Emoji || '🔧',
+
+    price: s.price ?? s.Price ?? '',
+    mrp: s.mrp ?? s.Mrp ?? '',
+
+    category: s.category ?? s.Category ?? '',
+
+    duration:
+      s.duration ??
+      s.Duration ??
+      s.durationLabel ??
+      s.DurationLabel ??
+      '',
+
+    description:
+      s.description ??
+      s.Description ??
+      '',
+
+    imageUrl:
+      s.imageUrl ??
+      s.ImageUrl ??
+      '',
+
+    isActive:
+      s.isActive ??
+      s.IsActive ??
+      true,
+  });
+
+  setShowModal(true);
+};
 
   const save = async () => {
     if (!form.nameEn?.trim()) { toast('Name required','error'); return; }
@@ -242,13 +313,59 @@ export function ServicesPage() {
   };
 
   const cols = [
-    { header:'', render:r=>(r.imageUrl)?<img src={r.imageUrl} alt="" style={{ width:40,height:40,borderRadius:8,objectFit:'cover' }} />:<span style={{ fontSize:26 }}>{r.emoji||'🔧'}</span> },
-    { header:'Service', render:r=><div><div style={{ fontWeight:500 }}>{r.nameEn||r.name}</div><div style={{ fontSize:11,color:CLR.text3,fontFamily:"'Noto Sans Telugu',system-ui" }}>{r.nameTe||''}</div></div> },
-    { header:'Category', render:r=><Badge color="blue">{r.category||r.cat||'—'}</Badge> },
-    { header:'Price', render:r=><span style={{ fontWeight:500 }}>₹{r.price}</span> },
-    { header:'MRP', render:r=><span style={{ textDecoration:'line-through',color:CLR.text3,fontSize:11 }}>₹{r.mrp}</span> },
-    { header:'Duration', render:r=><span style={{ fontSize:12 }}>{r.durationLabel||r.duration||'—'}</span> },
-    { header:'Active', render:r=><Toggle checked={r.isActive!==false} onChange={() => toggle(r)} /> },
+    {
+  header:'',
+  render:r => (
+    (r.ImageUrl || r.imageUrl)
+      ? (
+          <img
+            src={r.ImageUrl || r.imageUrl}
+            alt=""
+            style={{
+              width:40,
+              height:40,
+              borderRadius:8,
+              objectFit:'cover'
+            }}
+          />
+        )
+      : (
+          <span style={{ fontSize:26 }}>
+            {r.Emoji || r.emoji || '🔧'}
+          </span>
+        )
+  )
+},
+    {
+  header:'Service',
+  render:r=><div>
+    <div style={{ fontWeight:500 }}>
+      {r.NameEn || r.nameEn || r.name}
+    </div>
+    <div
+      style={{
+        fontSize:11,
+        color:CLR.text3,
+        fontFamily:"'Noto Sans Telugu',system-ui"
+      }}
+    >
+      {r.NameTe || r.nameTe || ''}
+    </div>
+  </div>
+},
+    { header:'Category', render:r=><Badge color="blue">
+  {r.Category || r.category || r.cat || '—'}
+</Badge> },
+    { header:'Price', render:r=><span>
+  ₹{r.Price ?? r.price}
+</span> },
+    { header:'MRP',render:r=><span>
+  ₹{r.Mrp ?? r.mrp}
+</span> },
+    { header:'Duration', render:r=><span>
+  {r.DurationLabel || r.durationLabel || r.duration || '—'}
+</span> },
+    { header:'Active', render:r=><Toggle checked={(r.IsActive ?? r.isActive) !== false} onChange={() => toggle(r)} /> },
     { header:'', render:r=>(
       <div style={{ display:'flex', gap:4 }}>
         <Button size="sm" variant="ghost" onClick={() => openEdit(r)}><i className="ti ti-edit" aria-hidden="true" /></Button>
@@ -272,7 +389,7 @@ export function ServicesPage() {
         <ImageUpload label="Service Image" folder="services" value={form.imageUrl} onUpload={url => setForm(p => ({ ...p, imageUrl:url }))} />
         <EmojiPicker label="Emoji" value={form.emoji} onChange={v => setForm(p => ({ ...p, emoji:v }))} />
         <FormRow>
-          <Input label="Name (EN) *" value={form.nameEn||''} onChange={f('nameEn')} placeholder="Full Home Deep Clean" />
+          <Input label="Name (EN) *" value={form.nameEn||''}   onChange={handleNameEnChange}placeholder="Full Home Deep Clean" />
           <TeluguInput label="Name (TE)" value={form.nameTe||''} onChange={v => setForm(p => ({ ...p, nameTe:v }))} placeholder="పూర్తి ఇల్లు శుభ్రపరచడం" />
         </FormRow>
         <FormRow>
@@ -471,15 +588,43 @@ export function UsersPage() {
   const [search,  setSearch]  = useState('');
   const { toast, ToastContainer } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setUsers(unwrap(await usersAPI.list({ pageSize:200 }))); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+const load = useCallback(async () => {
+  setLoading(true);
+  setError('');
 
-  const filtered = users.filter(u => (u.name||u.Name||u.phone||'').toLowerCase().includes(search.toLowerCase()));
+  try {
+    const data = unwrap(await usersAPI.list({ pageSize: 200 }));
+
+    const normalizedUsers = data.map(u => ({
+      ...u,
+      id: u.id ?? u.Id,
+      name: u.name ?? u.Name,
+      phone: u.phone ?? u.Phone,
+      role: u.role ?? u.Role,
+      language: u.language ?? u.Language,
+      isActive: u.isActive ?? u.IsActive,
+      createdAt: u.createdAt ?? u.CreatedAt,
+      updatedAt: u.updatedAt ?? u.UpdatedAt,
+      username: u.username ?? u.Username,
+    }));
+
+    setUsers(normalizedUsers);
+  } catch (e) {
+    setError(e?.response?.data?.message || 'Failed');
+  } finally {
+    setLoading(false);
+  }
+}, []);
+
+useEffect(() => {
+  load();
+}, [load]);
+
+  const filtered = users.filter(u =>
+  (u.name || u.phone || '')
+    .toLowerCase()
+    .includes(search.toLowerCase())
+);
 
   const toggleBlock = async u => {
     try {
@@ -517,19 +662,67 @@ export function DeliveryBoysPage() {
   const [list,    setList]    = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
+  const [showView, setShowView] = useState(false);
   const [filter,  setFilter]  = useState('All');
   const [showAdd, setShowAdd] = useState(false);
   const [form,    setForm]    = useState({});
   const [saving,  setSaving]  = useState(false);
   const { toast, ToastContainer } = useToast();
+  const [showPayout, setShowPayout] = useState(false);
+const [selectedBoy, setSelectedBoy] = useState(null);
+const [payoutAmount, setPayoutAmount] = useState('');
+const [payoutReason, setPayoutReason] = useState('');
+const [showEdit, setShowEdit] = useState(false);
+const [editForm, setEditForm] = useState({});
+  const viewDeliveryBoy = async (id) => {
+  try {
+    const data = unwrap(await deliveryAPI.get(id));
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setList(unwrap(await deliveryAPI.list({ pageSize:200 }))); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+    setSelectedBoy(data);
+    setShowView(true);
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed to load details',
+      'error'
+    );
+  }
+};
+
+ const load = useCallback(async () => {
+  setLoading(true);
+  setError('');
+
+  try {
+    const response = await deliveryAPI.list({ pageSize: 200 });
+
+    const data = unwrap(response);
+
+    const formattedData = data.map(d => ({
+      id: d.Id,
+      name: d.Name,
+      phone: d.Phone,
+      status: d.Status,
+      vehicleType: d.VehicleType,
+      vehicleNumber: d.VehicleNumber,
+      aadhaarNumber: d.AadhaarNumber,
+      isOnline: d.IsOnline,
+      rating: d.Rating,
+      totalDeliveries: d.TotalDeliveries,
+      walletBalance: d.WalletBalance,
+      createdAt: d.CreatedAt
+    }));
+
+    setList(formattedData);
+  } catch (e) {
+    setError(e?.response?.data?.message || 'Failed');
+  } finally {
+    setLoading(false);
+  }
+}, []);
+
+useEffect(() => {
+  load();
+}, [load]);
 
   const tabs = ['All','PENDING','ACTIVE','INACTIVE'];
   const filtered = filter==='All' ? list : list.filter(d => d.status===filter);
@@ -539,9 +732,112 @@ export function DeliveryBoysPage() {
     try { await deliveryAPI.approve(d.id||d.Id); toast('Approved ✓'); load(); }
     catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
   };
+  const editDeliveryBoy = (boy) => {
+  setEditForm({
+    id: boy.id,
+    name: boy.name,
+    phone: boy.phone,
+    vehicleType: boy.vehicleType,
+    vehicleNumber: boy.vehicleNumber,
+    aadhaarNumber: boy.aadhaarNumber
+  });
+
+  setShowEdit(true);
+};
+
+const updateDeliveryBoy = async () => {
+  try {
+    await deliveryAPI.update(editForm.id, {
+      name: editForm.name,
+      phone: editForm.phone,
+      aadhaarNumber: editForm.aadhaarNumber,
+      vehicleType: editForm.vehicleType,
+      vehicleNumber: editForm.vehicleNumber
+    });
+
+    toast('Delivery Boy Updated ✓');
+
+    setShowEdit(false);
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Update Failed',
+      'error'
+    );
+  }
+};
+  const submitPayout = async () => {
+  if (!payoutAmount || Number(payoutAmount) <= 0) {
+    toast('Enter valid amount', 'error');
+    return;
+  }
+
+  try {
+    await deliveryAPI.payout(
+      selectedBoy.id,
+      {
+        amount: Number(payoutAmount),
+        reason: payoutReason
+      }
+    );
+
+    toast('Payout processed ✓');
+
+    setShowPayout(false);
+    setPayoutAmount('');
+    setPayoutReason('');
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Payout failed',
+      'error'
+    );
+  }
+};
+const deleteDeliveryBoy = async (id) => {
+  if (!window.confirm('Are you sure you want to delete this delivery boy?'))
+    return;
+
+  try {
+    await deliveryAPI.remove(id);
+
+    toast('Delivery Boy Deleted ✓');
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Delete Failed',
+      'error'
+    );
+  }
+};
+
 
   const addDB = async () => {
-    if (!form.name?.trim()||!form.phone?.trim()) { toast('Name and phone required','error'); return; }
+    if (!form.name?.trim()) {
+  toast('Name is required','error');
+  return;
+}
+
+if (!form.phone?.trim()) {
+  toast('Phone is required','error');
+  return;
+}
+
+if (!form.aadhaar?.trim()) {
+  toast('Aadhaar Number is required','error');
+  return;
+}
+
+if (!/^\d{12}$/.test(form.aadhaar)) {
+  toast('Aadhaar Number must be 12 digits','error');
+  return;
+}
     setSaving(true);
     try {
       await deliveryAPI.register({ name:form.name.trim(), phone:form.phone.replace(/\D/g,''), vehicleType:form.vehicle||'Bike', vehicleNumber:form.vehicleNumber||'', aadhaarNumber:form.aadhaar||'' });
@@ -558,44 +854,144 @@ export function DeliveryBoysPage() {
       <div style={{ marginBottom:14 }}><FilterTabs tabs={tabs} active={filter} onChange={setFilter} /></div>
       {error&&<ErrorState error={error} onRetry={load} />}
       {loading&&<Spinner />}
-      {!loading&&!error&&(
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))', gap:12 }}>
-          {filtered.map(d => (
-            <Card key={d.id||d.Id}>
-              <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:10 }}>
-                <div style={{ width:42, height:42, borderRadius:'50%', background:'#F8F9FD', display:'flex', alignItems:'center', justifyContent:'center', position:'relative', flexShrink:0 }}>
-                  <i className="ti ti-bike" style={{ fontSize:18, color:CLR.text2 }} aria-hidden="true" />
-                  <span style={{ position:'absolute', bottom:-1, right:-1, width:12, height:12, borderRadius:'50%', background:d.isOnline?CLR.green:CLR.border2, border:'2px solid #fff' }} />
-                </div>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontWeight:500, fontSize:13 }}>{d.name||d.userName||'—'}</div>
-                  <div style={{ fontSize:11, color:CLR.text3 }}>{d.phone||'—'}</div>
-                </div>
-                <StatusBadge status={d.status} />
+      {!loading && !error && (
+  <div
+    style={{
+      background: '#fff',
+      border: '1px solid #E9ECF5',
+      borderRadius: 12,
+      overflow: 'hidden'
+    }}
+  >
+    <table
+      style={{
+        width: '100%',
+        borderCollapse: 'collapse'
+      }}
+    >
+      <thead>
+        <tr
+          style={{
+            background: '#F8F9FD',
+            borderBottom: '1px solid #E9ECF5'
+          }}
+        >
+          <th style={{ padding: '14px', textAlign: 'left' }}>Name</th>
+          <th style={{ padding: '14px', textAlign: 'left' }}>Mobile Number</th>
+          <th style={{ padding: '14px', textAlign: 'left' }}>Vehicle</th>
+          <th style={{ padding: '14px', textAlign: 'left' }}>Rating</th>
+          <th style={{ padding: '14px', textAlign: 'left' }}>Deliveries</th>
+          <th style={{ padding: '14px', textAlign: 'left' }}>Status</th>
+          <th style={{ padding: '14px', textAlign: 'center' }}>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {filtered.map(d => (
+          <tr
+            key={d.id}
+            style={{
+              borderBottom: '1px solid #EEF1F7'
+            }}
+          >
+            <td style={{ padding: '14px' }}>
+              <div style={{ fontWeight: 500 }}>
+                {d.name}
               </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:10 }}>
-                <Badge color="blue">{d.vehicleType||d.vehicle||'—'}</Badge>
-                {d.vehicleNumber&&<Badge color="gray">{d.vehicleNumber}</Badge>}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              {d.phone}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              {d.vehicleType}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              ⭐ {d.rating}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              {d.totalDeliveries}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              <StatusBadge status={d.status} />
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  justifyContent: 'center'
+                }}
+              >
+                {d.status === 'PENDING' && (
+                  <Button
+                    variant="success"
+                    size="sm"
+                    onClick={() => approve(d)}
+                  >
+                    <i className="ti ti-check" />
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  onClick={() => viewDeliveryBoy(d.id)}
+                >
+                  <i className="ti ti-eye" />
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setSelectedBoy(d);
+                    setShowPayout(true);
+                  }}
+                >
+                  <i className="ti ti-currency-rupee" />
+                </Button>
+
+               <Button
+  size="sm"
+  variant="secondary"
+  onClick={() => editDeliveryBoy(d)}
+>
+  <i className="ti ti-edit" />
+</Button>
+
+                <Button
+  size="sm"
+  variant="danger"
+  onClick={() => deleteDeliveryBoy(d.id)}
+>
+  <i className="ti ti-trash" />
+</Button>
               </div>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, marginBottom:10 }}>
-                {[['⭐'+(d.rating||0),'Rating'],[d.totalDeliveries??d.deliveries??0,'Deliveries'],[d.isOnline?'Online':'Offline','Status']].map(([v,l]) => (
-                  <div key={l} style={{ background:'#F8F9FD', borderRadius:7, padding:6, textAlign:'center' }}>
-                    <div style={{ fontSize:11, fontWeight:500 }}>{v}</div>
-                    <div style={{ fontSize:9, color:CLR.text3 }}>{l}</div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ display:'flex', gap:6 }}>
-                {d.status==='PENDING'
-                  ? <Button variant="success" size="sm" style={{ flex:1 }} onClick={() => approve(d)}><i className="ti ti-check" aria-hidden="true" /> Approve</Button>
-                  : <Button size="sm" style={{ flex:1 }}>View</Button>}
-                <Button size="sm" style={{ flex:1 }}>Payout</Button>
-              </div>
-            </Card>
-          ))}
-          {filtered.length===0&&!loading&&<div style={{ gridColumn:'1/-1', textAlign:'center', padding:60, color:CLR.text3 }}>No delivery boys found</div>}
-        </div>
-      )}
+            </td>
+          </tr>
+        ))}
+
+        {filtered.length === 0 && (
+          <tr>
+            <td
+              colSpan="7"
+              style={{
+                textAlign: 'center',
+                padding: 40
+              }}
+            >
+              No delivery boys found
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+)}
 
       <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Register Delivery Boy" width={460}>
         <Alert type="info">POST /api/delivery-boys/register</Alert>
@@ -609,13 +1005,167 @@ export function DeliveryBoysPage() {
           </Select>
           <Input label="Vehicle Number" value={form.vehicleNumber||''} onChange={f('vehicleNumber')} placeholder="TS09AB1234" />
         </FormRow>
-        <Input label="Aadhaar Number" value={form.aadhaar||''} onChange={f('aadhaar')} placeholder="XXXX XXXX XXXX" />
+        <Input
+  label="Aadhaar Number *"
+  value={form.aadhaar || ''}
+  maxLength={12}
+  onChange={(e)=>{
+    const value = e.target.value.replace(/\D/g,'');
+    setForm(p=>({...p,aadhaar:value}));
+  }}
+  placeholder="XXXX XXXX XXXX"
+/>
         <div style={{ display:'flex', gap:8 }}>
           <Button variant="primary" style={{ flex:1 }} onClick={addDB} loading={saving}>Register</Button>
           <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
         </div>
       </Modal>
+      <Modal
+  open={showView}
+  onClose={() => {
+    setShowView(false);
+    setSelectedBoy(null);
+  }}
+  title="Delivery Boy Details"
+  width={500}
+>
+  {selectedBoy && (
+    <div style={{
+  display:'grid',
+  gridTemplateColumns:'150px 1fr',
+  gap:'10px 20px'
+}}>
+  <b>Name</b><span>{selectedBoy.Name}</span>
+  <b>Phone</b><span>{selectedBoy.Phone}</span>
+  <b>Status</b><span>{selectedBoy.Status}</span>
+  <b>Vehicle Type</b><span>{selectedBoy.VehicleType}</span>
+  <b>Vehicle Number</b><span>{selectedBoy.VehicleNumber}</span>
+  <b>Aadhaar Number</b><span>{selectedBoy.AadhaarNumber}</span>
+  <b>Wallet Balance</b><span>₹{selectedBoy.WalletBalance}</span>
+</div>
+  )}
+</Modal>
+<Modal
+  open={showPayout}
+  onClose={() => {
+    setShowPayout(false);
+    setPayoutAmount('');
+    setPayoutReason('');
+  }}
+  title="Process Payout"
+  width={450}
+>
+  <Input
+    label="Amount *"
+    value={payoutAmount}
+    onChange={(e) => setPayoutAmount(e.target.value)}
+    placeholder="Enter amount"
+  />
+
+  <Input
+    label="Reason"
+    value={payoutReason}
+    onChange={(e) => setPayoutReason(e.target.value)}
+    placeholder="Weekly payout"
+  />
+
+  <div style={{ display:'flex', gap:8, marginTop:12 }}>
+    <Button
+      variant="primary"
+      style={{ flex:1 }}
+      onClick={submitPayout}
+    >
+      Submit
+    </Button>
+
+    <Button
+      style={{ flex:1 }}
+      onClick={() => setShowPayout(false)}
+    >
+      Cancel
+    </Button>
+  </div>
+</Modal>
+<Modal
+  open={showEdit}
+  onClose={() => setShowEdit(false)}
+  title="Edit Delivery Boy"
+  width={500}
+>
+  <Input
+    label="Name"
+    value={editForm.name || ''}
+    onChange={(e) =>
+      setEditForm(p => ({
+        ...p,
+        name: e.target.value
+      }))
+    }
+  />
+
+  <Input
+    label="Phone"
+    value={editForm.phone || ''}
+    onChange={(e) =>
+      setEditForm(p => ({
+        ...p,
+        phone: e.target.value
+      }))
+    }
+  />
+
+  <Input
+    label="Aadhaar Number"
+    value={editForm.aadhaarNumber || ''}
+    onChange={(e) =>
+      setEditForm(p => ({
+        ...p,
+        aadhaarNumber: e.target.value
+      }))
+    }
+  />
+
+  <Input
+    label="Vehicle Type"
+    value={editForm.vehicleType || ''}
+    onChange={(e) =>
+      setEditForm(p => ({
+        ...p,
+        vehicleType: e.target.value
+      }))
+    }
+  />
+
+  <Input
+    label="Vehicle Number"
+    value={editForm.vehicleNumber || ''}
+    onChange={(e) =>
+      setEditForm(p => ({
+        ...p,
+        vehicleNumber: e.target.value
+      }))
+    }
+  />
+
+  <div style={{ display:'flex', gap:8, marginTop:12 }}>
+    <Button
+      variant="primary"
+      style={{ flex:1 }}
+      onClick={updateDeliveryBoy}
+    >
+      Update
+    </Button>
+
+    <Button
+      style={{ flex:1 }}
+      onClick={() => setShowEdit(false)}
+    >
+      Cancel
+    </Button>
+  </div>
+</Modal>
     </div>
+    
   );
 }
 

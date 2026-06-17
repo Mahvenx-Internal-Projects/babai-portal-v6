@@ -6,6 +6,7 @@ import {
   useToast, Alert, Spinner, ErrorState, ConfirmDialog, SearchBox, FilterTabs, CLR
 } from '../../components/ui';
 import { PageHeader } from '../../components/layout';
+import { translateToTelugu } from "../../utils/translate";
 
 export default function ProductsPage({ vendorMode=false }) {
   const [products, setProducts] = useState([]);
@@ -23,30 +24,126 @@ export default function ProductsPage({ vendorMode=false }) {
   const { toast, ToastContainer } = useToast();
 
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const [pRes, cRes] = await Promise.all([
-        vendorMode ? productsAPI.list() : productsAPI.list({ pageSize:200 }),
-        catsAPI.list(),
-      ]);
-      const pList = unwrap(pRes);
-      const cList = unwrap(cRes);
-      setProducts(pList);
-      setCats(cList);
-      const allSubs = await Promise.all(
-        cList.map(c => catsAPI.subList(c.id||c.Id)
-          .then(r => unwrap(r).map(s => ({ ...s, catName:c.nameEn||c.name, catId:c.id||c.Id })))
-          .catch(() => []))
-      );
-      setSubCats(allSubs.flat());
-    } catch (e) { setError(e?.response?.data?.message||'Failed to load products'); }
-    finally { setLoading(false); }
-  }, [vendorMode]);
+  setLoading(true);
+  setError('');
+
+  try {
+    const [pRes, cRes] = await Promise.all([
+      vendorMode
+        ? productsAPI.list()
+        : productsAPI.list({ pageSize: 200 }),
+      catsAPI.list(),
+    ]);
+
+    const pList = unwrap(pRes);
+    const cList = unwrap(cRes);
+    const normalizedCats = cList.map(c => ({
+  ...c,
+  id: c.id ?? c.Id,
+  nameEn: c.nameEn ?? c.NameEn,
+  nameTe: c.nameTe ?? c.NameTe,
+  emoji: c.emoji ?? c.Emoji,
+}));
+
+setCats(normalizedCats);
+
+    const normalizedProducts = pList.map(p => ({
+      ...p,
+
+      id: p.id ?? p.Id,
+
+      nameEn: p.nameEn ?? p.NameEn,
+      nameTe: p.nameTe ?? p.NameTe,
+
+      price: p.price ?? p.Price,
+      mrp: p.mrp ?? p.Mrp,
+      stock: p.stock ?? p.Stock,
+
+      tagEn: p.tagEn ?? p.TagEn,
+      tagTe: p.tagTe ?? p.TagTe,
+
+      unit: p.unit ?? p.Unit,
+      emoji: p.emoji ?? p.Emoji,
+
+      isActive: p.isActive ?? p.IsActive,
+
+      createdAt: p.createdAt ?? p.CreatedAt,
+
+      subCategoryId: p.subCategoryId ?? p.SubCategoryId,
+      subCategory: p.subCategory ?? p.SubCategory,
+    }));
+
+    setProducts(normalizedProducts);
+    setCats(normalizedCats);
+
+    const allSubs = await Promise.all(
+      cList.map(c =>
+        catsAPI
+          .subList(c.id || c.Id)
+          .then(r =>
+            unwrap(r).map(s => ({
+              ...s,
+
+              id: s.id ?? s.Id,
+
+              nameEn: s.nameEn ?? s.NameEn,
+              nameTe: s.nameTe ?? s.NameTe,
+
+              emoji: s.emoji ?? s.Emoji,
+
+              catName:
+                c.nameEn ??
+                c.NameEn ??
+                c.name ??
+                c.Name,
+
+              catId: c.id ?? c.Id,
+            }))
+          )
+          .catch(() => [])
+      )
+    );
+
+    console.log("Sub Categories:", allSubs.flat());
+
+    setSubCats(allSubs.flat());
+
+  } catch (e) {
+    setError(
+      e?.response?.data?.message ||
+      'Failed to load products'
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [vendorMode]);
 
   useEffect(() => { load(); }, [load]);
 
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v==='object'&&v?.target ? v.target.value : v }));
+const handleNameEnChange = async (e) => {
+  const value = e.target.value;
 
+  setForm(p => ({
+    ...p,
+    nameEn: value
+  }));
+
+  if (!value.trim()) {
+    setForm(p => ({
+      ...p,
+      nameTe: ""
+    }));
+    return;
+  }
+
+  const telugu = await translateToTelugu(value);
+
+  setForm(p => ({
+    ...p,
+    nameTe: telugu
+  }));
+};
   const catNames = ['All', ...cats.map(c => c.nameEn||c.name)];
 
   const filtered = products.filter(p => {
@@ -112,10 +209,20 @@ export default function ProductsPage({ vendorMode=false }) {
         <div style={{ fontWeight:500 }}>{r.nameEn||r.name||'—'}</div>
         <div style={{ fontSize:11, color:CLR.text3, fontFamily:"'Noto Sans Telugu',system-ui" }}>{r.nameTe||''}</div>
       </div> },
-    { header:'Sub-cat', render:r=>{
-        const sub = subCats.find(s=>(s.id||s.Id)===(r.subCategoryId||r.subCatId));
-        return <Badge color="blue">{sub?.nameEn||r.subCategoryName||r.subCategory?.name||'—'}</Badge>;
-      }},
+   { header:'Sub-cat', render:r=>{
+    const sub = subCats.find(s => (s.id||s.Id) === (r.subCategoryId||r.subCatId));
+    
+
+    return (
+      <Badge color="blue">
+        {sub?.nameEn ||
+         r.subCategory?.nameEn ||
+         r.subCategory?.NameEn ||
+         r.subCategoryName ||
+         '—'}
+      </Badge>
+    );
+}},
     { header:'Price', render:r=><span style={{ fontWeight:500 }}>₹{r.price||r.sellingPrice}</span> },
     { header:'MRP', render:r=><span style={{ color:CLR.text3, textDecoration:'line-through', fontSize:11 }}>₹{r.mrp||r.originalPrice}</span> },
     { header:'Stock', render:r=>{
@@ -168,7 +275,7 @@ export default function ProductsPage({ vendorMode=false }) {
         <EmojiPicker label="Emoji *" value={form.emoji} onChange={v => setForm(p => ({ ...p, emoji:v }))} />
 
         <FormRow>
-          <Input label="Name (English) *" value={form.nameEn||''} onChange={f('nameEn')} placeholder="Farm Fresh Spinach" />
+          <Input label="Name (English) *" value={form.nameEn||''} onChange={f('nameEn')}  onChange={handleNameEnChange} placeholder="Farm Fresh Spinach" />
           <TeluguInput label="Name (Telugu)" value={form.nameTe||''} onChange={v => setForm(p => ({ ...p, nameTe:v }))} placeholder="తాజా పాలకూర" />
         </FormRow>
 

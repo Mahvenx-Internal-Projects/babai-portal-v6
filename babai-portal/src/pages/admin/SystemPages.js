@@ -393,15 +393,40 @@ export function PincodesPage() {
   const [form,    setForm]    = useState({});
   const [saving,  setSaving]  = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [editing, setEditing] = useState(null);
   const { toast, ToastContainer } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setPins(unwrap(await pincodeAPI.list())); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+
+ const load = useCallback(async () => {
+  setLoading(true); 
+  setError('');
+
+  try {
+    const data = unwrap(await pincodeAPI.list());
+
+    const normalized = data.map(p => ({
+      id: p.Id,
+      pincode: p.Pincode_,
+      area: p.Area,
+      city: p.City,
+      state: p.State,
+      deliveryEta: p.DeliveryEta,
+      isActive: p.IsActive
+    }));
+
+    setPins(normalized);
+  }
+  catch (e) {
+    setError(e?.response?.data?.message || 'Failed');
+  }
+  finally {
+    setLoading(false);
+  }
+}, []);
+
+useEffect(() => {
+  load();
+}, [load]);
 
   const f = k => e => setForm(p => ({ ...p, [k]:e.target.value }));
 
@@ -420,6 +445,39 @@ export function PincodesPage() {
     } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
     finally { setSaving(false); }
   };
+  const updatePin = async () => {
+  if (!form.pincode?.trim() || !form.city?.trim()) {
+    toast('Pincode and city required', 'error');
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    await pincodeAPI.update(editing.id, {
+      pincode: form.pincode.trim(),
+      city: form.city.trim(),
+      state: form.state || '',
+      area: form.area || '',
+      deliveryEta: parseInt(form.eta || 20),
+      isActive: true
+    });
+
+    toast('Pincode updated ✓');
+
+    setShowAdd(false);
+    setEditing(null);
+    setForm({});
+
+    load();
+  }
+  catch (e) {
+    toast(e?.response?.data?.message || 'Failed', 'error');
+  }
+  finally {
+    setSaving(false);
+  }
+};
 
   const deletePin = async p => {
     try { await pincodeAPI.delete(p.id||p.Id); toast('Deleted'); load(); }
@@ -434,7 +492,37 @@ export function PincodesPage() {
     { header:'State',   key:'state' },
     { header:'ETA',     render:r=><Badge color="blue">{r.deliveryEta||r.eta||'—'} min</Badge> },
     { header:'Active',  render:r=><Badge color={r.isActive!==false?'green':'red'}>{r.isActive!==false?'Active':'Inactive'}</Badge> },
-    { header:'',        render:r=><Button size="sm" variant="danger" onClick={() => setConfirm(r)}><i className="ti ti-trash" aria-hidden="true" /></Button> },
+   {  header:'', render:r=>(
+    <div style={{ display:'flex', gap:8 }}>
+      <Button
+        size="sm"
+        onClick={() => {
+          setEditing(r);
+
+          setForm({
+            pincode: r.pincode,
+            area: r.area,
+            city: r.city,
+            state: r.state,
+            eta: r.deliveryEta
+          });
+
+          setShowAdd(true);
+        }}
+      >
+        <i className="ti ti-edit" aria-hidden="true" />
+      </Button>
+
+      <Button
+        size="sm"
+        variant="danger"
+        onClick={() => setConfirm(r)}
+      >
+        <i className="ti ti-trash" aria-hidden="true" />
+      </Button>
+    </div>
+  )
+},
   ];
 
   return (
@@ -467,7 +555,7 @@ export function PincodesPage() {
       {loading&&<Spinner />}
       {!loading&&!error&&<Card><Table columns={cols} data={pins} emptyText="No pincodes configured" /></Card>}
 
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Add Pincode" width={460}>
+      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title={editing ? "Edit Pincode" : "Add Pincode"}width={460}>
         <Alert type="info">POST /api/pincodes</Alert>
         <FormRow>
           <Input label="Pincode *" value={form.pincode||''} onChange={f('pincode')} placeholder="500081" style={{ fontFamily:'monospace' }} />
@@ -479,7 +567,14 @@ export function PincodesPage() {
         </FormRow>
         <Input label="Delivery ETA (minutes)" type="number" value={form.eta||''} onChange={f('eta')} placeholder="15" />
         <div style={{ display:'flex', gap:8 }}>
-          <Button variant="primary" style={{ flex:1 }} onClick={addPin} loading={saving}>Add Pincode</Button>
+          <Button
+  variant="primary"
+  style={{ flex:1 }}
+  onClick={editing ? updatePin : addPin}
+  loading={saving}
+>
+  {editing ? 'Update Pincode' : 'Add Pincode'}
+</Button>
           <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
         </div>
       </Modal>
@@ -570,7 +665,7 @@ export function TranslationsPage() {
       {loading&&<Spinner />}
       {!loading&&!error&&<Card><Table columns={cols} data={filtered} emptyText="No translation keys" /></Card>}
 
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Add Translation Key" width={480}>
+      <Modal open={showAdd} onClose={() => { setShowAdd(false); setEditing(null); setForm({}); }} title={editing ? "Edit Translation Key" : "Add Translation Key"} width={480}>
         <Alert type="info">POST /api/translations</Alert>
         <FormRow>
           <Select label="Group" value={form.group||'common'} onChange={e => setForm(p => ({ ...p, group:e.target.value }))}>
@@ -704,48 +799,208 @@ export function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
   const [showAdd, setShowAdd] = useState(false);
-  const [form,    setForm]    = useState({});
-  const [saving,  setSaving]  = useState(false);
+const [editItem, setEditItem] = useState(null);
+const [confirm, setConfirm] = useState(null);
+const [form, setForm] = useState({});
+const [saving, setSaving] = useState(false);
   const { toast, ToastContainer } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { setAdmins(unwrap(await adminAPI.adminList())); }
+    try {
+  const res = await adminAPI.adminList();
+
+  const data =
+    res?.data ||
+    [];
+
+  setAdmins(data);
+}
     catch (e) { setError(e?.response?.data?.message||'Failed'); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const f = k => e => setForm(p => ({ ...p, [k]:e.target.value }));
+  const openEdit = (r) => {
+  setEditItem(r);
 
-  const addAdmin = async () => {
-    if (!form.name?.trim()||!form.phone?.trim()) { toast('Name and phone required','error'); return; }
-    setSaving(true);
-    try {
-      await adminAPI.createAdmin({ name:form.name.trim(), phone:form.phone.replace(/\D/g,''), email:form.email||'', role:form.role||'Support' });
-      toast('Admin created ✓ — POST /api/admin/users'); setShowAdd(false); setForm({}); load();
-    } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
-    finally { setSaving(false); }
-  };
+  setForm({
+    name: r.User?.Name || '',
+    phone: r.User?.Phone || '',
+    email: r.User?.Email || '',
+    role: r.Role || 'Support'
+  });
 
-  const cols = [
-    { header:'Name',    render:r=><div style={{ display:'flex', alignItems:'center', gap:8 }}><div style={{ width:28, height:28, borderRadius:'50%', background:CLR.orangeL, color:CLR.orange, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:500 }}>{(r.name||r.Name||'?')[0]}</div><span style={{ fontWeight:500 }}>{r.name||r.Name||'—'}</span></div> },
-    { header:'Email',   render:r=><span style={{ fontSize:12 }}>{r.email||'—'}</span> },
-    { header:'Phone',   render:r=><span style={{ fontSize:12 }}>{r.phone||'—'}</span> },
-    { header:'Role',    render:r=><Badge color={r.role==='SuperAdmin'?'red':r.role==='Admin'?'orange':'gray'}>{r.role||'—'}</Badge> },
-    { header:'Status',  render:r=><Badge color={r.isActive!==false?'green':'red'}>{r.isActive!==false?'Active':'Inactive'}</Badge> },
-  ];
+  setShowAdd(true);
+};
+
+const saveAdmin = async () => {
+  if (!form.name?.trim() || !form.phone?.trim()) {
+    toast('Name and phone required', 'error');
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    const payload = {
+      name: form.name.trim(),
+      phone: form.phone.replace(/\D/g, ''),
+      email: form.email || '',
+      role: form.role || 'Support'
+    };
+
+    if (editItem) {
+      await adminAPI.updateAdmin(editItem.Id, payload);
+      toast('Admin updated ✓');
+    } else {
+      await adminAPI.createAdmin(payload);
+      toast('Admin created ✓');
+    }
+
+    setShowAdd(false);
+    setForm({});
+    setEditItem(null);
+
+    load();
+  } catch (e) {
+    toast(e?.response?.data?.message || 'Failed', 'error');
+  } finally {
+    setSaving(false);
+  }
+};
+const deleteAdmin = async (r) => {
+  try {
+    await adminAPI.deleteAdmin(r.Id);
+
+    toast('Admin deleted ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Delete failed',
+      'error'
+    );
+  }
+
+  setConfirm(null);
+};
+
+ const cols = [
+  {
+    header: 'Name',
+    render: r => (
+      <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+        <div
+          style={{
+            width:28,
+            height:28,
+            borderRadius:'50%',
+            background:CLR.orangeL,
+            color:CLR.orange,
+            display:'flex',
+            alignItems:'center',
+            justifyContent:'center',
+            fontSize:11,
+            fontWeight:500
+          }}
+        >
+          {(r.User?.Name || '?')[0]}
+        </div>
+
+        <span style={{ fontWeight:500 }}>
+          {r.User?.Name || '—'}
+        </span>
+      </div>
+    )
+  },
+
+  {
+    header:'Email',
+    render:r => (
+      <span style={{ fontSize:12 }}>
+        {r.User?.Email || '—'}
+      </span>
+    )
+  },
+
+  {
+    header:'Phone',
+    render:r => (
+      <span style={{ fontSize:12 }}>
+        {r.User?.Phone || '—'}
+      </span>
+    )
+  },
+
+  {
+    header:'Role',
+    render:r => (
+      <Badge
+        color={
+          r.Role === 'SuperAdmin'
+            ? 'red'
+            : r.Role === 'Admin'
+            ? 'orange'
+            : 'gray'
+        }
+      >
+        {r.Role || '—'}
+      </Badge>
+    )
+  },
+
+  {
+    header:'Status',
+    render:r => (
+      <Badge color={r.IsActive ? 'green' : 'red'}>
+        {r.IsActive ? 'Active' : 'Inactive'}
+      </Badge>
+    )
+  },
+  {
+  header:'Actions',
+  render:r => (
+    <div style={{ display:'flex', gap:4 }}>      
+      <Button
+        size="sm"                                             
+        variant="ghost"
+        onClick={() => openEdit(r)}
+      >
+        <i className="ti ti-edit" />
+      </Button>
+
+      <Button
+        size="sm"
+        variant="danger"
+        onClick={() => setConfirm(r)}
+      >
+        <i className="ti ti-trash" />
+      </Button>
+    </div>
+  )
+}
+];
 
   return (
     <div>
       <ToastContainer />
+      <ConfirmDialog
+  open={!!confirm}
+  title="Delete Admin"
+  message={`Delete "${confirm?.User?.Name}" ?`}
+  danger
+  onConfirm={() => deleteAdmin(confirm)}
+  onCancel={() => setConfirm(null)}
+/>
       <PageHeader title="Admin Users" subtitle="Portal access management — POST /api/admin/users"
-        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button variant="primary" size="sm" onClick={() => { setForm({ role:'Support' }); setShowAdd(true); }}><i className="ti ti-plus" aria-hidden="true" /> Add Admin</Button></div>} />
+        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button variant="primary" size="sm" onClick={() => { setEditItem(null);setForm({ role:'Support' }); setShowAdd(true); }}><i className="ti ti-plus" aria-hidden="true" /> Add Admin</Button></div>} />
       {error&&<ErrorState error={error} onRetry={load} />}
       {loading&&<Spinner />}
       {!loading&&!error&&<Card><Table columns={cols} data={admins} emptyText="No admin users" /></Card>}
 
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Create Admin User" width={460}>
+      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title={editItem ? 'Edit Admin User' : 'Create Admin User'}width={460}>
         <Alert type="info">POST /api/admin/users — roles: SuperAdmin | Admin | Manager | Support | Analyst</Alert>
         <FormRow>
           <Input label="Name *" value={form.name||''} onChange={f('name')} placeholder="Support Agent" />
@@ -758,8 +1013,15 @@ export function AdminUsersPage() {
           </Select>
         </FormRow>
         <div style={{ display:'flex', gap:8 }}>
-          <Button variant="primary" style={{ flex:1 }} onClick={addAdmin} loading={saving}>Create Admin</Button>
-          <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
+          <Button
+  variant="primary"
+  style={{ flex:1 }}
+  onClick={saveAdmin}
+  loading={saving}
+>
+  {editItem ? 'Update Admin' : 'Create Admin'}
+</Button>
+          <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({});setEditItem(null); }}>Cancel</Button>
         </div>
       </Modal>
     </div>

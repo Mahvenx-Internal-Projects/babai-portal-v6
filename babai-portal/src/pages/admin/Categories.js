@@ -6,6 +6,7 @@ import {
   useToast, Alert, Spinner, ErrorState, ConfirmDialog, SearchBox, CLR
 } from '../../components/ui';
 import { PageHeader } from '../../components/layout';
+import { translateToTelugu } from "../../utils/translate";
 
 // ═══════════════ CATEGORIES ═══════════════════════════════════
 export function CategoriesPage() {
@@ -19,26 +20,85 @@ export function CategoriesPage() {
   const [confirm, setConfirm] = useState(null);
   const { toast, ToastContainer } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setCats(unwrap(await catsAPI.list())); }
-    catch (e) { setError(e?.response?.data?.message || 'GET /api/categories failed'); }
-    finally { setLoading(false); }
-  }, []);
+ const load = useCallback(async () => {
+  setLoading(true);
+  setError('');
 
+  try {
+    const list = unwrap(await catsAPI.list());
+
+    console.log("Categories API:", list);
+
+    const normalized = list.map(c => ({
+      ...c,
+
+      id: c.id ?? c.Id,
+
+      nameEn: c.nameEn ?? c.NameEn,
+      nameTe: c.nameTe ?? c.NameTe,
+
+      emoji: c.emoji ?? c.Emoji,
+
+      type: c.type ?? c.Type,
+
+      colorBg: c.colorBg ?? c.ColorBg,
+      colorText: c.colorText ?? c.ColorText,
+
+      imageUrl: c.imageUrl ?? c.ImageUrl,
+
+      isActive: c.isActive ?? c.IsActive,
+
+      sortOrder: c.sortOrder ?? c.SortOrder,
+    }));
+
+    setCats(normalized);
+
+  } catch (e) {
+    setError(
+      e?.response?.data?.message ||
+      'GET /api/categories failed'
+    );
+  } finally {
+    setLoading(false);
+  }
+}, []);
   useEffect(() => { load(); }, [load]);
 
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v === 'object' && v?.target ? v.target.value : v }));
+  const handleNameEnChange = async (e) => {
+  const value = e.target.value;
+
+  setForm(p => ({
+    ...p,
+    nameEn: value
+  }));
+
+  if (!value.trim()) {
+    setForm(p => ({
+      ...p,
+      nameTe: ""
+    }));
+    return;
+  }
+
+  const telugu = await translateToTelugu(value);
+
+  setForm(p => ({
+    ...p,
+    nameTe: telugu
+  }));
+};
 
   const openAdd  = () => { setEditItem(null); setForm({ colorBg:'#E6F9EE', colorText:'#1E9E4F', type:'grocery', emoji:'🛒' }); setShowModal(true); };
   const openEdit = c => {
     setEditItem(c);
-    setForm({
-      nameEn: c.nameEn||c.name||'', nameTe: c.nameTe||'',
-      emoji:  c.emoji||'📦', type: c.type||'grocery',
-      colorBg: c.colorBg||c.colorBackground||'#E6F9EE',
-      colorText: c.colorText||'#1E9E4F', imageUrl: c.imageUrl||c.image||'',
-      sortOrder: c.sortOrder||0,
+   setForm({
+  nameEn: c.nameEn || c.NameEn || c.name || '',
+  nameTe: c.nameTe || c.NameTe || '',
+  emoji: c.emoji || c.Emoji || '📦',
+  type: c.type || c.Type || 'grocery',
+  colorBg: c.colorBg || c.ColorBg || '#E6F9EE',
+  colorText: c.colorText || c.ColorText || '#1E9E4F',
     });
     setShowModal(true);
   };
@@ -138,7 +198,7 @@ export function CategoriesPage() {
         <EmojiPicker label="Emoji *" value={form.emoji} onChange={v => setForm(p => ({ ...p, emoji:v }))} />
 
         <FormRow>
-          <Input label="Name (English) *" value={form.nameEn||''} onChange={f('nameEn')} placeholder="Grocery" />
+          <Input label="Name (English) *" value={form.nameEn||''} onChange={f('nameEn')}   onChange={handleNameEnChange} placeholder="Grocery" />
           <TeluguInput label="Name (Telugu)" value={form.nameTe||''} onChange={v => setForm(p => ({ ...p, nameTe:v }))} placeholder="కిరాణా సామాగ్రి" />
         </FormRow>
 
@@ -198,25 +258,98 @@ export function SubCategoriesPage() {
   const [confirm, setConfirm] = useState(null);
   const { toast, ToastContainer } = useToast();
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try {
-      const catList = unwrap(await catsAPI.list());
-      setCats(catList);
-      const allSubs = await Promise.all(
-        catList.map(c => catsAPI.subList(c.id||c.Id)
-          .then(r => unwrap(r).map(s => ({ ...s, parentName:c.nameEn||c.name, categoryId:c.id||c.Id })))
-          .catch(() => []))
-      );
-      setSubs(allSubs.flat());
-    } catch (e) { setError(e?.response?.data?.message||'Failed to load'); }
-    finally { setLoading(false); }
-  }, []);
+const load = useCallback(async () => {
+  setLoading(true);
+  setError('');
+
+  try {
+    const catList = unwrap(await catsAPI.list());
+
+    const normalizedCats = catList.map(c => ({
+      ...c,
+      id: c.id ?? c.Id,
+      nameEn: c.nameEn ?? c.NameEn,
+      nameTe: c.nameTe ?? c.NameTe,
+      emoji: c.emoji ?? c.Emoji,
+    }));
+
+    setCats(normalizedCats);
+
+    const allSubs = await Promise.all(
+      normalizedCats.map(c =>
+        catsAPI
+          .subList(c.id)
+          .then(r =>
+            unwrap(r).map(s => ({
+              ...s,
+
+              id: s.id ?? s.Id,
+
+              nameEn: s.nameEn ?? s.NameEn,
+              nameTe: s.nameTe ?? s.NameTe,
+
+              emoji: s.emoji ?? s.Emoji,
+
+              sortOrder: s.sortOrder ?? s.SortOrder,
+
+              categoryId:
+                s.categoryId ??
+                s.CategoryId ??
+                c.id,
+
+              parentName:
+                c.nameEn,
+
+              productCount:
+                s.productCount ??
+                s.ProductCount ??
+                0,
+            }))
+          )
+          .catch(() => [])
+      )
+    );
+
+    console.log("Sub Categories:", allSubs.flat());
+
+    setSubs(allSubs.flat());
+
+  } catch (e) {
+    setError(
+      e?.response?.data?.message ||
+      'Failed to load'
+    );
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => { load(); }, [load]);
 
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v==='object'&&v?.target ? v.target.value : v }));
+  const handleNameEnChange = async (e) => {
+  const value = e.target.value;
 
+  setForm(p => ({
+    ...p,
+    nameEn: value
+  }));
+
+  if (!value.trim()) {
+    setForm(p => ({
+      ...p,
+      nameTe: ""
+    }));
+    return;
+  }
+
+  const telugu = await translateToTelugu(value);
+
+  setForm(p => ({
+    ...p,
+    nameTe: telugu
+  }));
+};
   const openAdd  = () => { setEditItem(null); setForm({}); setShowModal(true); };
   const openEdit = s => {
     setEditItem(s);
@@ -308,7 +441,7 @@ export function SubCategoriesPage() {
         </Select>
 
         <FormRow>
-          <Input label="Name (English) *" value={form.nameEn||''} onChange={f('nameEn')} placeholder="Vegetables" />
+          <Input label="Name (English) *" value={form.nameEn||''}   onChange={handleNameEnChange} placeholder="Vegetables" />
           <TeluguInput label="Name (Telugu)" value={form.nameTe||''} onChange={v => setForm(p => ({ ...p, nameTe:v }))} placeholder="కూరగాయలు" />
         </FormRow>
 
