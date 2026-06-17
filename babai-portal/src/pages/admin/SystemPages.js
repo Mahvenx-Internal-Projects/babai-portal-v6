@@ -709,13 +709,24 @@ export function AdminUsersPage() {
   const { toast, ToastContainer } = useToast();
 
   const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setAdmins(unwrap(await adminAPI.adminList())); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+    setLoading(true);
+    setError('');
+    try{ 
+      const res = await adminAPI.adminList();
+      
+      console.log("ADMIN RESPONSE", res);
 
+      setAdmins(unwrap(res));
+    } 
+    catch (e) {
+      setError(e?.response?.data?.message||'Failed');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+useEffect(() => {
+   load();
+}, [load]);
   const f = k => e => setForm(p => ({ ...p, [k]:e.target.value }));
 
   const addAdmin = async () => {
@@ -727,15 +738,14 @@ export function AdminUsersPage() {
     } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
     finally { setSaving(false); }
   };
-
   const cols = [
-    { header:'Name',    render:r=><div style={{ display:'flex', alignItems:'center', gap:8 }}><div style={{ width:28, height:28, borderRadius:'50%', background:CLR.orangeL, color:CLR.orange, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:500 }}>{(r.name||r.Name||'?')[0]}</div><span style={{ fontWeight:500 }}>{r.name||r.Name||'—'}</span></div> },
-    { header:'Email',   render:r=><span style={{ fontSize:12 }}>{r.email||'—'}</span> },
-    { header:'Phone',   render:r=><span style={{ fontSize:12 }}>{r.phone||'—'}</span> },
-    { header:'Role',    render:r=><Badge color={r.role==='SuperAdmin'?'red':r.role==='Admin'?'orange':'gray'}>{r.role||'—'}</Badge> },
-    { header:'Status',  render:r=><Badge color={r.isActive!==false?'green':'red'}>{r.isActive!==false?'Active':'Inactive'}</Badge> },
-  ];
+  {header:'Name',render:r => <span>{r.User?.Name || r.name || '—'}</span>},
 
+  {header:'Email',render:r => <span>{r.User?.Email || r.email || '—'}</span>},
+  {header:'Phone',render:r => <span>{r.User?.Phone || r.phone || '—'}</span>},
+  {header:'Role',render:r => <span>{r.User?.Role || r.role || '—'}</span>},
+  {header:'Status',render:r => (<Badge color={r.isActive !== false ? 'green' : 'red'}> {r.isActive !== false ? 'Active' : 'Inactive'}</Badge>)}
+];
   return (
     <div>
       <ToastContainer />

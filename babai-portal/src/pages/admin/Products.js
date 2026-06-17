@@ -109,20 +109,21 @@ export default function ProductsPage({ vendorMode=false }) {
         ? <img src={r.imageUrl||r.image} alt="" style={{ width:42, height:42, borderRadius:8, objectFit:'cover' }} />
         : <span style={{ fontSize:28, lineHeight:1 }}>{r.emoji||'📦'}</span> },
     { header:'Product', render:r=><div>
-        <div style={{ fontWeight:500 }}>{r.nameEn||r.name||'—'}</div>
+        <div style={{ fontWeight:500 }}>{r.nameEn || r.NameEn || r.name || r.Name || '—'}</div>
         <div style={{ fontSize:11, color:CLR.text3, fontFamily:"'Noto Sans Telugu',system-ui" }}>{r.nameTe||''}</div>
       </div> },
     { header:'Sub-cat', render:r=>{
-        const sub = subCats.find(s=>(s.id||s.Id)===(r.subCategoryId||r.subCatId));
+        const sub = subCats.find(s=>(s.id||s.Id)===(  r.subCategoryId ||r.SubCategoryId ||r.subCatId ||r.SubCatId));
         return <Badge color="blue">{sub?.nameEn||r.subCategoryName||r.subCategory?.name||'—'}</Badge>;
       }},
-    { header:'Price', render:r=><span style={{ fontWeight:500 }}>₹{r.price||r.sellingPrice}</span> },
-    { header:'MRP', render:r=><span style={{ color:CLR.text3, textDecoration:'line-through', fontSize:11 }}>₹{r.mrp||r.originalPrice}</span> },
+    { header:'Price', render:r=><span style={{ fontWeight:500 }}> ₹{r.price || r.Price || r.sellingPrice || r.SellingPrice || 0}</span> },
+    { header:'MRP', render:r=><span style={{ color:CLR.text3, textDecoration:'line-through', fontSize:11 }}>₹{r.Mrp||r.OriginalPrice}</span> },
     { header:'Stock', render:r=>{
-        const qty = r.stock??r.stockQuantity??'—';
+        const qty = r.Stock??r.StockQuantity??'—';
         return <span style={{ color:typeof qty==='number'&&qty<10?CLR.red:CLR.text, fontWeight:typeof qty==='number'&&qty<10?500:400 }}>{qty}</span>;
       }},
-    { header:'Tag', render:r=>r.tagEn||r.tag ? <Badge color="green">{r.tagEn||r.tag}</Badge> : <span style={{ color:CLR.text3, fontSize:11 }}>—</span> },
+    //{ header:'Tag', render:r=>r.tagEn||r.tag ? <Badge color="green">{r.tagEn||r.tag}</Badge> : <span style={{ color:CLR.text3, fontSize:11 }}>—</span> },
+   
     { header:'Active', render:r=><Toggle checked={r.isActive!==false} onChange={() => toggle(r)} /> },
     { header:'Actions', render:r=>(
       <div style={{ display:'flex', gap:4 }}>

@@ -490,7 +490,7 @@ export function UsersPage() {
 
   const cols = [
     { header:'User', render:r=><div style={{ display:'flex', alignItems:'center', gap:8 }}><div style={{ width:28, height:28, borderRadius:'50%', background:CLR.orangeL, color:CLR.orange, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:500 }}>{(r.name||r.Name||'?')[0]}</div><div><div style={{ fontWeight:500 }}>{r.name||r.Name||'—'}</div><div style={{ fontSize:11, color:CLR.text3 }}>{r.email||''}</div></div></div> },
-    { header:'Phone', render:r=><span style={{ fontSize:12 }}>{r.phone||'—'}</span> },
+    { header:'Phone', render:r=><span style={{ fontSize:12 }}>{r.phone||r.Phone||r.user?.Phone||  '—'}</span> },
     { header:'City',  render:r=><span>{r.city||'—'}</span> },
     { header:'Orders',render:r=><span style={{ fontWeight:500 }}>{r.totalOrders??r.orderCount??'—'}</span> },
     { header:'Role',  render:r=><Badge color="gray">{r.role||r.Role||'Customer'}</Badge> },
