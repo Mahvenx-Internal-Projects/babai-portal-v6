@@ -94,7 +94,8 @@ export const servicesAPI = {
   update:(id,d)=>pu(`/services/${id}`,d), delete:(id)=>de(`/services/${id}`),
   toggleActive:(id)=>pu(`/services/${id}/toggle-active`),
   bookings:(p)=>l('/services/bookings',p), booking:(id)=>g(`/services/bookings/${id}`),
-  updateStatus:(id,s)=>pu(`/services/bookings/${id}/status`,{status:s})
+  updateStatus:(id,s)=>pu(`/services/bookings/${id}/status`,{status:s}),
+
 };
 
 // ── SERVICE PACKS ─────────────────────────────────────────────
@@ -109,6 +110,11 @@ export const spAPI = {
   register:(d)=>po('/service-persons/register',d), approve:(id)=>pu(`/service-persons/${id}/approve`),
   verify:(id)=>pu(`/service-persons/${id}/verify`),
   setPayment:(id,d)=>pu(`/service-persons/${id}/payment-config`,d),
+  update: (id, d) =>
+  pu(`/service-persons/${id}`, d),
+reject:(id)=>pu(`/service-persons/${id}/reject`),
+delete: (id) =>
+  de(`/service-persons/${id}`),
   payout:(id,d)=>po(`/service-persons/${id}/payout`,d), allocate:(d)=>po('/service-persons/allocate',d)
 };
 
@@ -163,5 +169,48 @@ export const uploadAPI = {
     return api.post(`/upload/image?folder=${folder}`,fd,{headers:{'Content-Type':'multipart/form-data'}});
   }
 };
+export const onboardAPI = {
+  // Vendor
+  vendorDocs: (vendorId) =>
+    g(`/onboarding/vendor/${vendorId}/documents`),
 
+  uploadVendorDoc: (vendorId, data) =>
+    po(`/onboarding/vendor/${vendorId}/documents`, data),
+
+  approveVendorDoc: (docId, data) =>
+    pu(`/onboarding/vendor/documents/${docId}/status`, data),
+
+  vendorChecklist: (vendorId) =>
+    g(`/onboarding/vendor/${vendorId}/checklist`),
+
+  // Service Person
+  spDocs: (spId) =>
+    g(`/onboarding/sp/${spId}/documents`),
+
+  uploadSpDoc: (spId, data) =>
+    po(`/onboarding/sp/${spId}/documents`, data),
+
+  approveSpDoc: (docId, data) =>
+    pu(`/onboarding/sp/documents/${docId}/status`, data),
+
+  spChecklist: (spId) =>
+    g(`/onboarding/sp/${spId}/checklist`),
+
+  // Agreements
+  templates: () =>
+    g('/onboarding/agreements/templates'),
+
+  recordVendorAgreement: (vendorId, data) =>
+    po(`/onboarding/vendor/${vendorId}/agreement`, data),
+
+  vendorAgreements: (vendorId) =>
+    g(`/onboarding/vendor/${vendorId}/agreements`),
+
+  recordSpAgreement: (spId, data) =>
+    po(`/onboarding/sp/${spId}/agreement`, data),
+
+  spAgreements: (spId) =>
+    g(`/onboarding/sp/${spId}/agreements`)
+
+};  
 export default api;

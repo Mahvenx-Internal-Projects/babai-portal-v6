@@ -5,6 +5,7 @@ import {
   Modal, Input, Select, FormRow, Textarea, ImageUpload, EmojiPicker, TeluguInput,
   Toggle, useToast, Alert, Spinner, ErrorState, ConfirmDialog, CLR
 } from '../../components/ui';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/layout';
 import { translateToTelugu } from "../../utils/translate";
 
@@ -673,6 +674,9 @@ const [selectedBoy, setSelectedBoy] = useState(null);
 const [payoutAmount, setPayoutAmount] = useState('');
 const [payoutReason, setPayoutReason] = useState('');
 const [showEdit, setShowEdit] = useState(false);
+const [selSP, setSelSP] = useState(null);
+const [isEdit, setIsEdit] = useState(false);
+const [errors, setErrors] = useState({});
 const [editForm, setEditForm] = useState({});
   const viewDeliveryBoy = async (id) => {
   try {
@@ -819,6 +823,7 @@ const deleteDeliveryBoy = async (id) => {
 
 
   const addDB = async () => {
+     const newErrors = {};
     if (!form.name?.trim()) {
   toast('Name is required','error');
   return;
@@ -832,6 +837,9 @@ if (!form.phone?.trim()) {
 if (!form.aadhaar?.trim()) {
   toast('Aadhaar Number is required','error');
   return;
+}
+if (!form.skills?.trim()) {
+  newErrors.skills = 'Skills are required';
 }
 
 if (!/^\d{12}$/.test(form.aadhaar)) {
@@ -850,7 +858,19 @@ if (!/^\d{12}$/.test(form.aadhaar)) {
     <div>
       <ToastContainer />
       <PageHeader title="Delivery Boys" subtitle={`${list.filter(d=>d.status==='PENDING').length} pending — GET /api/delivery-boys`}
-        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button variant="primary" size="sm" onClick={() => { setForm({}); setShowAdd(true); }}><i className="ti ti-plus" aria-hidden="true" /> Add</Button></div>} />
+        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button
+  variant="primary"
+  size="sm"
+  onClick={() => {
+    setIsEdit(false);
+    setSelSP(null);
+    setErrors({});
+    setForm({});
+    setShowAdd(true);
+  }}
+>
+  <i className="ti ti-plus" /> Add
+</Button></div>} />
       <div style={{ marginBottom:14 }}><FilterTabs tabs={tabs} active={filter} onChange={setFilter} /></div>
       {error&&<ErrorState error={error} onRetry={load} />}
       {loading&&<Spinner />}
@@ -993,7 +1013,15 @@ if (!/^\d{12}$/.test(form.aadhaar)) {
   </div>
 )}
 
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Register Delivery Boy" width={460}>
+      <Modal
+  open={showAdd}
+  onClose={() => {
+    setShowAdd(false);
+    setIsEdit(false);
+    setSelSP(null);
+    setErrors({});
+    setForm({});
+  }} title="Register Delivery Boy" width={460}>
         <Alert type="info">POST /api/delivery-boys/register</Alert>
         <FormRow>
           <Input label="Full Name *" value={form.name||''} onChange={f('name')} placeholder="Suresh Kumar" />
@@ -1017,7 +1045,18 @@ if (!/^\d{12}$/.test(form.aadhaar)) {
 />
         <div style={{ display:'flex', gap:8 }}>
           <Button variant="primary" style={{ flex:1 }} onClick={addDB} loading={saving}>Register</Button>
-          <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
+          <Button
+  style={{ flex:1 }}
+  onClick={() => {
+    setShowAdd(false);
+    setIsEdit(false);
+    setSelSP(null);
+    setErrors({});
+    setForm({});
+  }}
+>
+  Cancel
+</Button>
         </div>
       </Modal>
       <Modal
@@ -1175,25 +1214,169 @@ export function ServicePersonsPage() {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
   const [filter,  setFilter]  = useState('All');
+  const [showView, setShowView] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showPay, setShowPay] = useState(false);
   const [selSP,   setSelSP]   = useState(null);
+  const [showPayout, setShowPayout] = useState(false);
+  const [isEdit, setIsEdit] = useState(false);
   const [form,    setForm]    = useState({});
   const [saving,  setSaving]  = useState(false);
+  const [errors, setErrors] = useState({});
   const { toast, ToastContainer } = useToast();
+  const navigate = useNavigate();
+const load = useCallback(async () => {
+  setLoading(true);
+  setError('');
 
-  const load = useCallback(async () => {
-    setLoading(true); setError('');
-    try { setList(unwrap(await spAPI.list({ pageSize:200 }))); }
-    catch (e) { setError(e?.response?.data?.message||'Failed'); }
-    finally { setLoading(false); }
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  try {
+    console.log('BEFORE API');
 
+    const res = await spAPI.list({ pageSize: 200 });
+
+    console.log('API RESPONSE', res);
+
+    const data = unwrap(res);
+
+    console.log('UNWRAP DATA', data);
+
+    setList(data);
+  }
+  catch (e) {
+    console.error('ERROR', e);
+    setError(e?.response?.data?.message || 'Failed');
+  }
+  finally {
+    setLoading(false);
+  }
+}, []);
+useEffect(() => {
+  load();
+}, [load]);
   const tabs = ['All','PENDING','ACTIVE','INACTIVE'];
-  const filtered = filter==='All' ? list : list.filter(s => s.status===filter);
+ const filtered = filter === 'All'
+  ? list
+  : list.filter(
+      s => (s.Status || s.status) === filter
+    );
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v==='object'&&v?.target ? v.target.value : v }));
+const processPayout = async () => {
+  if (!selSP) return;
 
+  try {
+    await spAPI.payout(
+      selSP.id || selSP.Id,
+      {
+        amount: parseFloat(form.amount || 0)
+      }
+    );
+
+    toast('Payout processed ✓');
+
+    setShowPayout(false);
+    setSelSP(null);
+    setForm({});
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
+const viewSP = async (s) => {
+  try {
+    const res = await spAPI.get(s.id || s.Id);
+
+    setSelSP(res.data || res);
+
+    setShowView(true);
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
+const editSP = (s) => {
+  setSelSP(s);
+
+  setForm({
+    name: s.name || s.Name || '',
+    phone: s.phone || s.Phone || '',
+    email: s.email || s.Email || '',
+    skills:
+      s.skillTags ||
+      s.SkillTags ||
+      s.skills ||
+      '',
+    experience:
+      s.experience ||
+      s.Experience ||
+      '',
+    bio:
+      s.bio ||
+      s.Bio ||
+      ''
+  });
+
+  setIsEdit(true);
+  setShowAdd(true);
+};
+const updateSP = async () => {
+  if (!selSP) return;
+
+  try {
+    await spAPI.update(
+      selSP.id || selSP.Id,
+      {
+        name: form.name,
+        phone: form.phone,
+        email: form.email,
+        skills: form.skills,
+        experience: form.experience,
+        bio: form.bio
+      }
+    );
+
+    toast('Updated successfully ✓');
+
+    setShowAdd(false);
+    setIsEdit(false);
+    setSelSP(null);
+    setForm({});
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message ||
+      'Update failed',
+      'error'
+    );
+  }
+};
+const deleteSP = async (s) => {
+  if (!window.confirm(`Delete ${s.name || s.Name}?`)) {
+    return;
+  }
+
+  try {
+    await spAPI.delete(s.id || s.Id);
+
+    toast('Deleted successfully ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Delete failed',
+      'error'
+    );
+  }
+};
   const approve = async s => {
     try {
       await spAPI.approve(s.id||s.Id);
@@ -1201,6 +1384,21 @@ export function ServicePersonsPage() {
       toast('Approved & verified ✓'); load();
     } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
   };
+  const rejectSP = async (s) => {
+  try {
+    await spAPI.reject(s.id || s.Id);
+
+    toast('Service Person Rejected ✓');
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
 
   const setPay = async () => {
     if (!selSP) return;
@@ -1211,74 +1409,350 @@ export function ServicePersonsPage() {
     } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
   };
 
-  const addSP = async () => {
-    if (!form.name?.trim()||!form.phone?.trim()) { toast('Name and phone required','error'); return; }
-    setSaving(true);
-    try {
-      await spAPI.register({ name:form.name.trim(), phone:form.phone.replace(/\D/g,''), bio:form.bio||'', skills:(form.skills||'').split(',').map(s=>s.trim()).filter(Boolean), experience:form.experience||'' });
-      toast('Registered ✓'); setShowAdd(false); setForm({}); load();
-    } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
-    finally { setSaving(false); }
-  };
+ const addSP = async () => {
+  const newErrors = {};
+
+  // Name Validation
+  if (!form.name?.trim()) {
+    newErrors.name = 'Name is required';
+  }
+
+  // Phone Validation
+  if (!form.phone?.trim()) {
+    newErrors.phone = 'Phone number is required';
+  } else if (!/^[6-9]\d{9}$/.test(form.phone.replace(/\D/g, ''))) {
+    newErrors.phone = 'Enter valid 10 digit mobile number';
+  }
+
+  // Email Validation
+  if (!form.email?.trim()) {
+    newErrors.email = 'Email is required';
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    newErrors.email = 'Enter valid email address';
+  }
+
+  // Skills Validation
+  if (!form.skills?.trim()) {
+    newErrors.skills = 'Skills are required';
+  }
+
+  setErrors(newErrors);
+
+  // Stop API Call if any validation fails
+  if (Object.keys(newErrors).length > 0) {
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    await spAPI.register({
+      name: form.name.trim(),
+      phone: form.phone.replace(/\D/g, ''),
+      email: form.email.trim(),
+      bio: form.bio || '',
+      skills: form.skills.trim(),
+      experience: form.experience || ''
+    });
+
+    toast('Registered ✓');
+
+    setErrors({});
+    setShowAdd(false);
+    setForm({});
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  } finally {
+    setSaving(false);
+  }
+};
 
   return (
     <div>
       <ToastContainer />
-      <PageHeader title="Service Persons" subtitle={`${list.filter(s=>s.status==='PENDING').length} pending — GET /api/service-persons`}
-        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button variant="primary" size="sm" onClick={() => { setForm({}); setShowAdd(true); }}><i className="ti ti-plus" aria-hidden="true" /> Add</Button></div>} />
+      <PageHeader title="Service Persons" subtitle={`${list.filter(
+  s => (s.Status || s.status) === 'PENDING'
+).length} pending — GET /api/service-persons`}
+        action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button
+  variant="primary"
+  size="sm"
+  onClick={() => {
+    setIsEdit(false);
+    setSelSP(null);
+    setErrors({});
+    setForm({
+      name: '',
+      phone: '',
+      email: '',
+      skills: '',
+      experience: '',
+      bio: ''
+    });
+    setShowAdd(true);
+  }}
+>
+  <i className="ti ti-plus" /> Add
+</Button></div>} />
       <div style={{ marginBottom:14 }}><FilterTabs tabs={tabs} active={filter} onChange={setFilter} /></div>
       {error&&<ErrorState error={error} onRetry={load} />}
       {loading&&<Spinner />}
-      {!loading&&!error&&(
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(250px,1fr))', gap:12 }}>
-          {filtered.map(s => (
-            <Card key={s.id||s.Id}>
-              <div style={{ display:'flex', alignItems:'flex-start', gap:10, marginBottom:10 }}>
-                <div style={{ width:42, height:42, borderRadius:'50%', background:s.status==='ACTIVE'?CLR.greenL:'#F8F9FD', display:'flex', alignItems:'center', justifyContent:'center', position:'relative', flexShrink:0 }}>
-                  <i className="ti ti-user" style={{ fontSize:18, color:s.status==='ACTIVE'?CLR.green:CLR.text2 }} aria-hidden="true" />
-                  {s.isVerified&&<span style={{ position:'absolute', bottom:-2, right:-2, width:16, height:16, borderRadius:'50%', background:CLR.green, border:'2px solid #fff', display:'flex', alignItems:'center', justifyContent:'center' }}><i className="ti ti-check" style={{ fontSize:9, color:'#fff' }} aria-hidden="true" /></span>}
-                </div>
-                <div style={{ flex:1, minWidth:0 }}>
-                  <div style={{ fontWeight:500, fontSize:13 }}>{s.name||s.userName||'—'}</div>
-                  <div style={{ fontSize:11, color:CLR.text3 }}>{s.phone||'—'}</div>
-                  <div style={{ display:'flex', gap:4, marginTop:4, flexWrap:'wrap' }}>
-                    {(s.skills||[]).slice(0,3).map(sk => <Badge key={sk} color="blue">{sk}</Badge>)}
-                  </div>
-                </div>
-                <StatusBadge status={s.status} />
-              </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:10 }}>
-                {s.paymentType&&<Badge color="gray">{s.paymentType}{s.rateAmount>0?` ₹${s.rateAmount}`:''}</Badge>}
-                {s.walletBalance!==undefined&&<Badge color="green">₹{s.walletBalance||0} wallet</Badge>}
-              </div>
-              <div style={{ display:'flex', gap:6 }}>
-                {s.status==='PENDING'
-                  ? <Button variant="success" size="sm" style={{ flex:1 }} onClick={() => approve(s)}><i className="ti ti-check" aria-hidden="true" /> Approve</Button>
-                  : <>
-                    <Button size="sm" style={{ flex:1 }} onClick={() => { setSelSP(s); setForm({ payType:s.paymentType||'PER_JOB', rate:s.rateAmount||0 }); setShowPay(true); }}>Set Pay</Button>
-                    <Button size="sm" style={{ flex:1 }}>Payout</Button>
-                  </>}
-              </div>
-            </Card>
-          ))}
-          {filtered.length===0&&!loading&&<div style={{ gridColumn:'1/-1', textAlign:'center', padding:60, color:CLR.text3 }}>No service persons found</div>}
-        </div>
-      )}
+   {!loading && !error && (
+  <div
+    style={{
+      background: '#fff',
+      borderRadius: 12,
+      overflow: 'hidden',
+      border: '1px solid #eee'
+    }}
+  >
+    <table
+      style={{
+        width: '100%',
+        borderCollapse: 'collapse'
+      }}
+    >
+      <thead>
+        <tr style={{ background: '#f8f9fd' }}>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Name</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Mobile Number</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Skills</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Experience</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Status</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Payment</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Actions</th>
+          <th style={{ textAlign: 'left', padding: '14px' }}>Approval</th>
+        </tr>
+      </thead>
 
-      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title="Register Service Person" width={480}>
+      <tbody>
+        {filtered.map((s) => (
+          <tr
+            key={s.id || s.Id}
+            style={{
+              borderTop: '1px solid #eee'
+            }}
+          >
+            <td style={{ padding: '14px' }}>
+              {s.Name || s.name}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              {s.Phone || s.phone}
+            </td>
+
+            <td
+              style={{
+                padding: '14px',
+                maxWidth: '250px'
+              }}
+            >
+              {s.SkillTags || s.skills || '-'}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              {s.Experience || s.experience || '-'}
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              <StatusBadge
+                status={s.Status || s.status}
+              />
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8
+                }}
+              >
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setSelSP(s);
+                    setForm({
+                      payType:
+                        s.paymentType || 'PER_JOB',
+                      rate:
+                        s.rateAmount || 0
+                    });
+                    setShowPay(true);
+                  }}
+                >
+                  Set Pay
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setSelSP(s);
+                    setForm({});
+                    setShowPayout(true);
+                  }}
+                >
+                  Payout
+                </Button>
+              </div>
+            </td>
+
+            <td style={{ padding: '14px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 8
+                }}
+              >
+               <Button
+  size="sm"
+  onClick={() => viewSP(s)}
+>
+  <i className="ti ti-eye" />
+</Button>
+
+               <Button
+  size="sm"
+  onClick={() => editSP(s)}
+>
+  <i className="ti ti-edit" />
+</Button>
+
+           <Button
+  size="sm"
+  variant="danger"
+  onClick={() => deleteSP(s)}
+>
+  <i className="ti ti-trash" />
+</Button>
+              </div>
+            </td>
+            <td>
+<Button
+  variant="warning"
+  size="sm"
+  onClick={() =>
+    navigate(`/admin/onboarding/sp/${s.id || s.Id}`)
+  }
+>
+  Review Docs
+</Button>
+</td>
+          </tr>
+        ))}
+
+        {filtered.length === 0 && (
+          <tr>
+            <td
+              colSpan="7"
+              style={{
+                textAlign: 'center',
+                padding: '30px'
+              }}
+            >
+              No service persons found
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+)}
+      <Modal open={showAdd} onClose={() => { setShowAdd(false); setForm({}); }} title={
+  isEdit
+    ? 'Edit Service Person'
+    : 'Register Service Person'
+} width={480}>
         <Alert type="info">POST /api/service-persons/register</Alert>
         <FormRow>
           <Input label="Full Name *" value={form.name||''} onChange={f('name')} placeholder="Ravi Kumar" />
-          <Input label="Phone *" value={form.phone||''} onChange={f('phone')} placeholder="9876543210" prefix="+91" />
+          <>
+  <Input
+    label="Phone *"
+    value={form.phone || ''}
+    onChange={f('phone')}
+    placeholder="9876543210"
+    prefix="+91"
+  />
+
+  {errors.phone && (
+    <div
+      style={{
+        color: 'red',
+        fontSize: '12px',
+        marginTop: '4px'
+      }}
+    >
+      {errors.phone}
+    </div>
+  )}
+</>
         </FormRow>
-        <Input label="Skills (comma-separated)" value={form.skills||''} onChange={f('skills')} placeholder="Cleaning, Plumbing, Electrician" />
+  <Input
+  label="Skills *"
+  value={form.skills || ''}
+  onChange={f('skills')}
+  placeholder="Cleaning, Plumbing, Electrician"
+/>
+
+{errors.skills && (
+  <div
+    style={{
+      color: 'red',
+      fontSize: '12px',
+      marginTop: '4px'
+    }}
+  >
+    {errors.skills}
+  </div>
+)}
         <FormRow>
           <Input label="Experience" value={form.experience||''} onChange={f('experience')} placeholder="3 years" />
+      <>
+  <Input
+    label="Email *"
+    value={form.email || ''}
+    onChange={f('email')}
+    placeholder="email@gmail.com"
+  />
+
+  {errors.email && (
+    <div
+      style={{
+        color: 'red',
+        fontSize: '12px',
+        marginTop: '4px'
+      }}
+    >
+      {errors.email}
+    </div>
+  )}
+</>
         </FormRow>
         <Textarea label="Bio" value={form.bio||''} onChange={f('bio')} placeholder="Brief profile…" rows={2} />
         <div style={{ display:'flex', gap:8 }}>
-          <Button variant="primary" style={{ flex:1 }} onClick={addSP} loading={saving}>Register</Button>
-          <Button style={{ flex:1 }} onClick={() => { setShowAdd(false); setForm({}); }}>Cancel</Button>
+          <Button
+  variant="primary"
+  style={{ flex:1 }}
+  onClick={isEdit ? updateSP : addSP}
+  loading={saving}
+>
+  {isEdit ? 'Update' : 'Register'}
+</Button>
+          <Button
+  style={{ flex:1 }}
+  onClick={() => {
+    setShowAdd(false);
+    setIsEdit(false);
+    setSelSP(null);
+    setErrors({});
+    setForm({});
+  }}
+>
+  Cancel
+</Button>
         </div>
       </Modal>
 
@@ -1299,6 +1773,176 @@ export function ServicePersonsPage() {
           <Button style={{ flex:1 }} onClick={() => { setShowPay(false); setSelSP(null); setForm({}); }}>Cancel</Button>
         </div>
       </Modal>
+      <Modal
+  open={showPayout}
+  onClose={() => {
+    setShowPayout(false);
+    setSelSP(null);
+    setForm({});
+  }}
+  title="Process Payout"
+  width={420}
+>
+  <Input
+    label="Amount (₹)"
+    type="number"
+    value={form.amount || ''}
+    onChange={f('amount')}
+    placeholder="Enter amount"
+  />
+
+  <div style={{ display:'flex', gap:8, marginTop:12 }}>
+    <Button
+      variant="primary"
+      style={{ flex:1 }}
+      onClick={processPayout}
+    >
+      Process Payout
+    </Button>
+
+    <Button
+      style={{ flex:1 }}
+      onClick={() => {
+        setShowPayout(false);
+        setSelSP(null);
+        setForm({});
+      }}
+    >
+      Cancel
+    </Button>
+  </div>
+</Modal>
+<Modal
+  open={showView}
+  onClose={() => {
+    setShowView(false);
+    setSelSP(null);
+  }}
+  title="Service Person Details"
+  width={500}
+>
+{selSP && (
+  <div>
+
+    <div
+      style={{
+        display:'flex',
+        alignItems:'center',
+        gap:12,
+        marginBottom:20,
+        paddingBottom:12,
+        borderBottom:'1px solid #eee'
+      }}
+    >
+      <div
+        style={{
+          width:60,
+          height:60,
+          borderRadius:'50%',
+          background:'#f5f6fa',
+          display:'flex',
+          alignItems:'center',
+          justifyContent:'center'
+        }}
+      >
+        <i
+          className="ti ti-user"
+          style={{ fontSize:28 }}
+        />
+      </div>
+
+      <div>
+        <h5 style={{ margin:0 }}>
+          {selSP.name || selSP.Name}
+        </h5>
+
+        <small style={{ color:'#777' }}>
+          {selSP.phone || selSP.Phone}
+        </small>
+      </div>
+    </div>
+
+    <div
+      style={{
+        display:'grid',
+        gridTemplateColumns:'1fr 1fr',
+        gap:12
+      }}
+    >
+
+      <div>
+        <div style={{ fontSize:12, color:'#777' }}>
+          Email
+        </div>
+        <div style={{ fontWeight:500 }}>
+          {selSP.email || selSP.Email || '-'}
+        </div>
+      </div>
+
+      <div>
+        <div style={{ fontSize:12, color:'#777' }}>
+          Status
+        </div>
+        <div>
+          <StatusBadge
+            status={selSP.status || selSP.Status}
+          />
+        </div>
+      </div>
+
+      <div>
+        <div style={{ fontSize:12, color:'#777' }}>
+          Experience
+        </div>
+        <div style={{ fontWeight:500 }}>
+          {selSP.experience ||
+           selSP.Experience ||
+           '-'}
+        </div>
+      </div>
+
+      <div>
+        <div style={{ fontSize:12, color:'#777' }}>
+          Skills
+        </div>
+        <div style={{ fontWeight:500 }}>
+          {selSP.skillTags ||
+           selSP.SkillTags ||
+           selSP.skills ||
+           selSP.Skills ||
+           '-'}
+        </div>
+      </div>
+
+    </div>
+
+    <div style={{ marginTop:16 }}>
+      <div
+        style={{
+          fontSize:12,
+          color:'#777',
+          marginBottom:6
+        }}
+      >
+        Bio
+      </div>
+
+      <div
+        style={{
+          background:'#f8f9fd',
+          padding:12,
+          borderRadius:8
+        }}
+      >
+        {selSP.bio ||
+         selSP.Bio ||
+         '-'}
+      </div>
+    </div>
+
+  </div>
+)}
+</Modal>
     </div>
   );
 }

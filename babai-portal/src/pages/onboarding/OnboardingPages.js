@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { api, uploadAPI, unwrap } from '../../api';
+import { api, onboardAPI, spAPI, unwrap } from '../../api';
 import {
   Card, CardHeader, Table, StatusBadge, Badge, Button, Modal, Input,
   Select, FormRow, Textarea, ImageUpload, useToast, Alert, Spinner,
@@ -8,23 +8,7 @@ import {
 import { PageHeader } from '../../components/layout';
 
 // ── API helpers ───────────────────────────────────────────────
-const onboardAPI = {
-  vendorChecklist:  (id)    => api.get(`/onboarding/vendor/${id}/checklist`),
-  vendorDocs:       (id)    => api.get(`/onboarding/vendor/${id}/documents`),
-  uploadVendorDoc:  (id, d) => api.post(`/onboarding/vendor/${id}/documents`, d),
-  approveVendorDoc: (docId, d) => api.put(`/onboarding/vendor/documents/${docId}/status`, d),
-  vendorAgreements: (id)    => api.get(`/onboarding/vendor/${id}/agreements`),
-  recordVendorAgreement: (id, d) => api.post(`/onboarding/vendor/${id}/agreement`, d),
 
-  spChecklist:   (id)    => api.get(`/onboarding/sp/${id}/checklist`),
-  spDocs:        (id)    => api.get(`/onboarding/sp/${id}/documents`),
-  uploadSpDoc:   (id, d) => api.post(`/onboarding/sp/${id}/documents`, d),
-  approveSpDoc:  (docId, d) => api.put(`/onboarding/sp/documents/${docId}/status`, d),
-  spAgreements:  (id)    => api.get(`/onboarding/sp/${id}/agreements`),
-  recordSpAgreement: (id, d) => api.post(`/onboarding/sp/${id}/agreement`, d),
-
-  templates: () => api.get('/onboarding/agreements/templates'),
-};
 
 // ── DOC STATUS BADGE ──────────────────────────────────────────
 function DocBadge({ status }) {
@@ -580,7 +564,9 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
             ? await onboardAPI.vendorDocs(id)
             : await onboardAPI.spDocs(id);
           const docs = docsRes.data || [];
-          const pendingDocs = docs.filter(d => d.status === 'PENDING');
+          const pendingDocs = docs.filter(
+  d => (d.status || d.Status) === 'PENDING'
+);
           return pendingDocs.length > 0 ? { entity: e, docs: pendingDocs } : null;
         } catch { return null; }
       }));
@@ -596,7 +582,7 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
     try {
       const fn = type === 'vendor' ? onboardAPI.approveVendorDoc : onboardAPI.approveSpDoc;
       await fn(doc.id || doc.Id, { status: 'APPROVED', remarks: 'Approved by admin' });
-      toast(`${doc.docType} approved ✓`); load();
+      toast(`${doc.docType || doc.DocType} approved ✓`); load();
     } catch (e) { toast(e?.response?.data?.message || 'Failed', 'error'); }
   };
 
@@ -608,6 +594,36 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
       toast('Document rejected'); setSelected(null); setRejForm({ remarks: '' }); load();
     } catch (e) { toast(e?.response?.data?.message || 'Failed', 'error'); }
   };
+  const approveServicePerson = async (id) => {
+  try {
+    await spAPI.approve(id);
+    await spAPI.verify(id);
+
+    toast('Service Person Approved ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
+
+const rejectServicePerson = async (id) => {
+  try {
+    await spAPI.reject(id);
+
+    toast('Service Person Rejected ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
 
   const accentColor = type === 'vendor' ? CLR.orange : '#7C3AED';
   const entityLabel = type === 'vendor' ? 'vendor' : 'service person';
@@ -631,8 +647,19 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
       )}
 
       {!loading && !error && items.map(({ entity, docs }) => {
-        const name = entity.businessName || entity.name || entity.userName || '—';
-        const id   = entity.id || entity.Id;
+  
+
+const id = entity.id || entity.Id;
+
+const name =
+  entity.businessName ||
+  entity.Name ||
+  entity.name ||
+  entity.FullName ||
+  entity.fullName ||
+  entity.UserName ||
+  entity.userName ||
+  `SP #${id}`;
         return (
           <Card key={id} style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -640,19 +667,43 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
                 <div style={{ fontWeight: 500, fontSize: 14 }}>{name}</div>
                 <div style={{ fontSize: 12, color: CLR.text3 }}>{type === 'vendor' ? `Vendor #${id}` : `SP #${id}`}</div>
               </div>
-              <Badge color="amber">{docs.length} pending</Badge>
+             <div style={{ display:'flex', gap:8 }}>
+  <Badge color="amber">
+    {docs.length} pending
+  </Badge>
+
+  {type === 'sp' && (
+    <>
+      <Button
+        size="sm"
+        variant="success"
+        onClick={() => approveServicePerson(id)}
+      >
+        Approve SP
+      </Button>
+
+      <Button
+        size="sm"
+        variant="danger"
+        onClick={() => rejectServicePerson(id)}
+      >
+        Reject SP
+      </Button>
+    </>
+  )}
+</div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {docs.map(doc => (
                 <div key={doc.id || doc.Id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', background: '#F8F9FD', borderRadius: 10, border: `0.5px solid ${CLR.border}` }}>
                   <i className="ti ti-file" style={{ fontSize: 20, color: accentColor }} aria-hidden="true" />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500 }}>{doc.docType}</div>
+                    <div style={{ fontSize: 13, fontWeight: 500 }}>{doc.docType || doc.DocType}</div>
                     {doc.remarks && <div style={{ fontSize: 11, color: CLR.text3 }}>{doc.remarks}</div>}
-                    <div style={{ fontSize: 11, color: CLR.text3 }}>Uploaded {new Date(doc.createdAt).toLocaleDateString('en-IN')}</div>
+                    <div style={{ fontSize: 11, color: CLR.text3 }}>Uploaded {new Date(doc.createdAt || doc.CreatedAt).toLocaleDateString('en-IN')}</div>
                   </div>
-                  {doc.fileUrl && (
-                    <a href={doc.fileUrl} target="_blank" rel="noreferrer"
+                  {(doc.fileUrl || doc.FileUrl) &&  (
+                    <a href={doc.fileUrl || doc.FileUrl} target="_blank" rel="noreferrer"
                       style={{ padding: '5px 10px', background: CLR.blueL, border: `0.5px solid ${CLR.blue}`, borderRadius: 7, fontSize: 12, color: '#0C447C', textDecoration: 'none', whiteSpace: 'nowrap' }}>
                       <i className="ti ti-eye" aria-hidden="true" /> View Doc
                     </a>
