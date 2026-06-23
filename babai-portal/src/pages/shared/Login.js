@@ -14,6 +14,7 @@ const T = {
   red:'#EF4444', redL:'#FEE2E2',
 };
 
+
 // ── SHARED INPUT ───────────────────────────────────────────────
 function Field({ label, icon, type='text', value, onChange, onKeyDown, placeholder, autoFocus, suffix }) {
   const [show, setShow] = useState(false);
@@ -32,6 +33,7 @@ function Field({ label, icon, type='text', value, onChange, onKeyDown, placehold
           placeholder={placeholder} autoFocus={autoFocus}
           style={{ flex:1, height:46, border:'none', outline:'none', fontSize:14, color:T.text, background:'transparent', fontFamily:'inherit' }}
         />
+
         {isPass && (
           <button type="button" onClick={() => setShow(s=>!s)}
             style={{ padding:'0 14px', height:46, background:'none', border:'none', cursor:'pointer', color:T.text3, display:'flex', alignItems:'center' }}>

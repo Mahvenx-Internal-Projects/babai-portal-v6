@@ -41,15 +41,90 @@ export function OrdersPage() {
   };
 
   const cols = [
-    { header:'Order', render:r=><span style={{ color:CLR.blue, fontWeight:500, cursor:'pointer' }} onClick={() => setDetail(r)}>{r.id||r.orderId}</span> },
-    { header:'Customer', render:r=><div><div style={{ fontWeight:500 }}>{r.customerName||r.user?.name||'—'}</div><div style={{ fontSize:11, color:CLR.text3 }}>{r.customerPhone||r.user?.phone||''}</div></div> },
-    { header:'Vendor',  render:r=><span style={{ fontSize:12 }}>{r.vendorName||r.vendor?.businessName||'—'}</span> },
-    { header:'Total',   render:r=><span style={{ fontWeight:500 }}>₹{r.totalAmount||r.total||0}</span> },
-    { header:'Payment', render:r=><Badge color="blue">{r.paymentMethod||r.payment||'—'}</Badge> },
-    { header:'Status',  render:r=><StatusBadge status={r.status} /> },
-    { header:'Date',    render:r=><span style={{ fontSize:11, color:CLR.text3 }}>{r.createdAt?new Date(r.createdAt).toLocaleDateString('en-IN'):'—'}</span> },
-    { header:'',        render:r=><Button size="sm" variant="ghost" onClick={() => setDetail(r)}>View</Button> },
-  ];
+  {
+    header:'Order',
+    render:r => (
+      <span
+        style={{ color:CLR.blue, fontWeight:500, cursor:'pointer' }}
+        onClick={() => setDetail(r)}
+      >
+        {r.Id || r.id}
+      </span>
+    )
+  },
+
+  {
+    header:'Customer',
+    render:r => (
+      <div>
+        <div style={{ fontWeight:500 }}>
+          {r.User?.Name || '—'}
+        </div>
+        <div style={{ fontSize:11, color:CLR.text3 }}>
+          {r.User?.Phone || ''}
+        </div>
+      </div>
+    )
+  },
+
+  {
+    header:'Vendor',
+    render:r => (
+      <span style={{ fontSize:12 }}>
+        —
+      </span>
+    )
+  },
+
+  {
+    header:'Total',
+    render:r => (
+      <span style={{ fontWeight:500 }}>
+        ₹{r.TotalAmount || 0}
+      </span>
+    )
+  },
+
+  {
+    header:'Payment',
+    render:r => (
+      <Badge color="blue">
+        {r.PaymentMethod || '—'}
+      </Badge>
+    )
+  },
+
+  {
+    header:'Status',
+    render:r => (
+      <StatusBadge status={r.Status} />
+    )
+  },
+
+  {
+    header:'Date',
+    render:r => (
+      <span style={{ fontSize:11, color:CLR.text3 }}>
+        {r.CreatedAt
+          ? new Date(r.CreatedAt).toLocaleDateString('en-IN')
+          : '—'}
+      </span>
+    )
+  },
+
+  {
+    header:'',
+    render:r => (
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={() => setDetail(r)}
+      >
+        View
+      </Button>
+    )
+  }
+];
 
   return (
     <div>
@@ -427,18 +502,27 @@ export function VendorsPage() {
   const [form,    setForm]    = useState({});
   const [saving,  setSaving]  = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [showEdit, setShowEdit] = useState(false);
+const [editVendor, setEditVendor] = useState(null);
   const { toast, ToastContainer } = useToast();
-
+const navigate = useNavigate();
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { setVendors(unwrap(await vendorsAPI.list({ pageSize:200 }))); }
+    try {
+  const data = unwrap(await vendorsAPI.list({ pageSize: 200 }));
+
+  setVendors(data);
+}
+    
     catch (e) { setError(e?.response?.data?.message||'Failed'); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const tabs = ['All','PENDING','APPROVED','SUSPENDED'];
-  const filtered = filter==='All' ? vendors : vendors.filter(v => v.status===filter);
+  const filtered = filter === 'All'
+  ? vendors
+  : vendors.filter(v => (v.Status || v.status) === filter);
   const f = k => v => setForm(p => ({ ...p, [k]: typeof v==='object'&&v?.target ? v.target.value : v }));
 
   const approve = async v => {
@@ -460,78 +544,290 @@ export function VendorsPage() {
     } catch (e) { toast(e?.response?.data?.message||'Registration failed','error'); }
     finally { setSaving(false); }
   };
+const openEdit = (vendor) => {
+  setEditVendor(vendor);
 
+  setForm({
+    businessName: vendor.BusinessName || '',
+    businessType: vendor.BusinessType || '',
+    phone: vendor.Phone || '',
+    city: vendor.City || '',
+    pincode: vendor.Pincode || '',
+    gstNumber: vendor.GstNumber || '',
+    fssaiNumber: vendor.FssaiNumber || ''
+  });
+
+  setShowEdit(true);
+};
+const updateVendor = async () => {
+  if (!editVendor) return;
+
+  setSaving(true);
+
+  try {
+    await vendorsAPI.update(
+      editVendor.Id,
+      {
+        businessName: form.businessName,
+        businessType: form.businessType,
+        city: form.city,
+        pincode: form.pincode,
+        gstNumber: form.gstNumber,
+        fssaiNumber: form.fssaiNumber,
+        ownerPhone: form.phone
+      }
+    );
+
+    toast('Vendor updated successfully ✓');
+
+    setShowEdit(false);
+    setEditVendor(null);
+    setForm({});
+
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Update failed',
+      'error'
+    );
+  }
+  finally {
+    setSaving(false);
+  }
+};
+const deleteVendor = async (vendor) => {
+  try {
+    await vendorsAPI.delete(vendor.Id || vendor.id);
+    toast('Vendor deleted');
+    load();
+  } catch (e) {
+    toast('Delete failed', 'error');
+  }
+};
   // Create a new user AND map them to vendor
-  const mapUserToVendor = async () => {
-    if (!form.phone?.trim()) { toast('Phone required','error'); return; }
-    setSaving(true);
-    try {
-      await vendorsAPI.mapUser({ phone:form.phone.replace(/\D/g,''), role:form.role||'Manager' });
-      toast('User mapped to vendor ✓ — POST /api/vendors/my/users'); setShowUser(false); setForm({}); load();
-    } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
-    finally { setSaving(false); }
-  };
+ const mapUserToVendor = async () => {
+  if (!form.phone?.trim()) {
+    toast('Phone required', 'error');
+    return;
+  }
+
+  if (!detail?.Id && !detail?.id) {
+    toast('Vendor not selected', 'error');
+    return;
+  }
+
+  setSaving(true);
+
+  try {
+    await vendorsAPI.mapUser({
+      vendorId: detail.Id || detail.id,
+      phone: form.phone.replace(/\D/g, ''),
+      role: form.role || 'Manager'
+    });
+
+    toast('User mapped to vendor successfully ✓');
+
+    setShowUser(false);
+    setForm({});
+    load();
+  }
+  catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+  finally {
+    setSaving(false);
+  }
+};
 
   return (
     <div>
       <ToastContainer />
       <ConfirmDialog open={!!confirm} title="Suspend Vendor" message={`Suspend "${confirm?.businessName}"?`} danger onConfirm={() => suspend(confirm)} onCancel={() => setConfirm(null)} />
-      <PageHeader title="Vendors" subtitle={`${vendors.filter(v=>v.status==='PENDING').length} pending approval`}
+      <PageHeader title="Vendors" subtitle={`${vendors.filter(v => (v.Status || v.status) === 'PENDING').length} pending approval`}
         action={<div style={{ display:'flex', gap:8 }}><Button size="sm" onClick={load}><i className="ti ti-refresh" aria-hidden="true" /></Button><Button variant="primary" size="sm" onClick={() => { setForm({}); setShowAdd(true); }}><i className="ti ti-plus" aria-hidden="true" /> Register Vendor</Button></div>} />
 
       <div style={{ marginBottom:14 }}><FilterTabs tabs={tabs} active={filter} onChange={setFilter} /></div>
       {error&&<ErrorState error={error} onRetry={load} />}
       {loading&&<Spinner />}
       {!loading&&!error&&(
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:12 }}>
-          {filtered.map(v => (
-            <Card key={v.id||v.Id}>
-              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:10 }}>
-                <div>
-                  <div style={{ fontWeight:500, fontSize:14 }}>{v.businessName}</div>
-                  <div style={{ fontSize:12, color:CLR.text3 }}>{v.ownerPhone||v.phone||'—'}</div>
-                </div>
-                <StatusBadge status={v.status} />
-              </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:10 }}>
-                <Badge color="blue">{v.businessType||'—'}</Badge>
-                <Badge color="gray">{v.city||'—'}</Badge>
-                {v.planName&&<Badge color="purple">{v.planName}</Badge>}
-              </div>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr 1fr', gap:6, marginBottom:10 }}>
-                {[['Orders',v.totalOrders||0],['Rating',v.rating?`⭐${v.rating}`:'—'],['Revenue',v.revenue?`₹${Number(v.revenue).toLocaleString('en-IN')}`:'—']].map(([l,val]) => (
-                  <div key={l} style={{ background:'#F8F9FD', borderRadius:8, padding:'6px 8px', textAlign:'center' }}>
-                    <div style={{ fontSize:12, fontWeight:500 }}>{val}</div>
-                    <div style={{ fontSize:10, color:CLR.text3 }}>{l}</div>
-                  </div>
-                ))}
-              </div>
-              <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                {v.status==='PENDING'
-                  ? <Button variant="success" size="sm" style={{ flex:1 }} onClick={() => approve(v)}><i className="ti ti-check" aria-hidden="true" /> Approve</Button>
-                  : <Button size="sm" style={{ flex:1 }} onClick={() => setDetail(v)}>Details</Button>}
-                {v.status==='PENDING' && <Button variant="danger" size="sm" onClick={() => suspend(v)}>Reject</Button>}
-                {v.status==='APPROVED' && <Button variant="danger" size="sm" onClick={() => setConfirm(v)}>Suspend</Button>}
-              </div>
-            </Card>
-          ))}
-          {filtered.length===0&&!loading&&<div style={{ gridColumn:'1/-1', textAlign:'center', padding:60, color:CLR.text3 }}>No vendors in this category</div>}
-        </div>
+       <div style={{ overflowX: 'auto' }}>
+  <table style={{ width: '100%', borderCollapse: 'collapse', background: '#fff' }}>
+    <thead>
+      <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
+        <th style={{ padding: 12, textAlign: 'left' }}>Business Name</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>Phone</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>Type</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>City</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>Status</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>Orders</th>
+        <th style={{ padding: 12, textAlign: 'left' }}>Revenue</th>
+        <th style={{ padding: 12, textAlign: 'center' }}>Actions</th>
+        <th style={{ padding: 12, textAlign: 'center' }}>Approval</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {filtered.map(v => (
+        <tr
+          key={v.Id || v.id}
+          style={{ borderBottom: '1px solid #f1f5f9' }}
+        >
+          <td style={{ padding: 12 }}>
+            {v.BusinessName || v.businessName}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            {v.Phone || v.phone}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            {v.BusinessType || v.businessType}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            {v.City || v.city}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            <StatusBadge status={v.Status || v.status} />
+          </td>
+
+          <td style={{ padding: 12 }}>
+            {v.TotalOrders ?? 0}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            ₹{Number(v.TotalRevenue ?? 0).toLocaleString('en-IN')}
+          </td>
+
+          <td style={{ padding: 12 }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Button
+                size="sm"
+                onClick={() => setDetail(v)}
+              >
+                <i className="ti ti-eye" />
+              </Button>
+
+           <Button
+  size="sm"
+  onClick={() => openEdit(v)}
+>
+  <i className="ti ti-edit" />
+</Button>
+              <Button
+  color="red"
+  onClick={() => deleteVendor(v)}
+>
+  <i className="ti ti-trash" />
+</Button>
+            </div>
+          </td>
+
+          <td style={{ padding: 12 }}>
+  <td style={{ padding: 12 }}>
+  <div
+    style={{
+      display: 'flex',
+      gap: 8,
+      justifyContent: 'center'
+    }}
+  >
+    <button
+      onClick={() =>
+        navigate(`/admin/onboarding/vendor/${v.Id || v.id}`)
+      }
+      style={{
+        padding: '6px 12px',
+        border: '1px solid #3b82f6',
+        borderRadius: '8px',
+        background: '#eff6ff',
+        color: '#1d4ed8',
+        cursor: 'pointer',
+        fontWeight: 500
+      }}
+    >
+      📤 Upload Docs
+    </button>
+
+    <button
+      onClick={() =>
+        navigate(`/admin/onboarding/docs/vendors?id=${v.Id || v.id}`)
+      }
+      style={{
+        padding: '6px 12px',
+        border: '1px solid #f59e0b',
+        borderRadius: '8px',
+        background: '#fff7ed',
+        color: '#b45309',
+        cursor: 'pointer',
+        fontWeight: 500
+      }}
+    >
+      Review Docs
+    </button>
+  </div>
+</td>
+          </td>
+        </tr>
+      ))}
+
+      {filtered.length === 0 && (
+        <tr>
+          <td
+            colSpan="9"
+            style={{
+              textAlign: 'center',
+              padding: 40,
+              color: '#64748b'
+            }}
+          >
+            No vendors found
+          </td>
+        </tr>
+      )}
+    </tbody>
+  </table>
+</div>
       )}
 
       {/* Detail */}
-      <Modal open={!!detail} onClose={() => setDetail(null)} title={detail?.businessName||'Vendor Details'} width={520}>
+      <Modal
+  open={!!detail}
+  onClose={() => setDetail(null)}
+  title={detail?.BusinessName || detail?.businessName || 'Vendor Details'}
+  width={520}
+>
         {detail && <>
-          <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:14 }}>
-            {[['Business Type',detail.businessType],['Phone',detail.ownerPhone||detail.phone],['City',detail.city],['Pincode',detail.pincode],['GST',detail.gstNumber||'—'],['FSSAI',detail.fssaiNumber||'—'],['Plan',detail.planName||'—'],['Status',detail.status]].map(([k,v]) => (
-              <div key={k} style={{ background:'#F8F9FD', borderRadius:8, padding:'8px 10px' }}>
-                <div style={{ fontSize:10, color:CLR.text3, marginBottom:2 }}>{k}</div>
-                <div style={{ fontSize:13, fontWeight:500 }}>{v||'—'}</div>
-              </div>
-            ))}
-          </div>
+         <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:14 }}>
+  {[
+    ['Business Type', detail.BusinessType || detail.businessType],
+    ['Phone', detail.Phone || detail.phone],
+    ['City', detail.City || detail.city],
+    ['Pincode', detail.Pincode || detail.pincode],
+    ['GST', detail.GstNumber || detail.gstNumber || '—'],
+    ['FSSAI', detail.FssaiNumber || detail.fssaiNumber || '—'],
+    ['Status', detail.Status || detail.status]
+  ].map(([k,v]) => (
+    <div key={k} style={{ background:'#F8F9FD', borderRadius:8, padding:'8px 10px' }}>
+      <div style={{ fontSize:10, color:CLR.text3, marginBottom:2 }}>{k}</div>
+      <div style={{ fontSize:13, fontWeight:500 }}>{v || '—'}</div>
+    </div>
+  ))}
+</div>
           <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-            <Button size="sm" onClick={() => { setDetail(null); setShowUser(true); }}><i className="ti ti-user-plus" aria-hidden="true" /> Add Team Member</Button>
+            <Button
+  size="sm"
+  onClick={() => {
+    setShowUser(true);
+  }}
+>
+  <i className="ti ti-user-plus" /> Add Team Member
+</Button>
             <Button size="sm">View Orders</Button>
             <Button size="sm">Create Payout</Button>
           </div>
@@ -577,6 +873,85 @@ export function VendorsPage() {
           <Button style={{ flex:1 }} onClick={() => { setShowUser(false); setForm({}); }}>Cancel</Button>
         </div>
       </Modal>
+      <Modal
+  open={showEdit}
+  onClose={() => {
+    setShowEdit(false);
+    setEditVendor(null);
+    setForm({});
+  }}
+  title="Edit Vendor"
+  width={520}
+>
+  <FormRow>
+    <Input
+      label="Business Name"
+      value={form.businessName || ''}
+      onChange={f('businessName')}
+    />
+
+    <Input
+      label="Business Type"
+      value={form.businessType || ''}
+      onChange={f('businessType')}
+    />
+  </FormRow>
+
+  <FormRow>
+    <Input
+      label="Phone"
+      value={form.phone || ''}
+      onChange={f('phone')}
+    />
+
+    <Input
+      label="City"
+      value={form.city || ''}
+      onChange={f('city')}
+    />
+  </FormRow>
+
+  <FormRow>
+    <Input
+      label="Pincode"
+      value={form.pincode || ''}
+      onChange={f('pincode')}
+    />
+
+    <Input
+      label="GST Number"
+      value={form.gstNumber || ''}
+      onChange={f('gstNumber')}
+    />
+  </FormRow>
+
+  <Input
+    label="FSSAI Number"
+    value={form.fssaiNumber || ''}
+    onChange={f('fssaiNumber')}
+  />
+
+  <div style={{ display:'flex', gap:8 }}>
+    <Button
+      variant="primary"
+      style={{ flex:1 }}
+      onClick={updateVendor}
+      loading={saving}
+    >
+      Save Changes
+    </Button>
+
+    <Button
+      style={{ flex:1 }}
+      onClick={() => {
+        setShowEdit(false);
+        setEditVendor(null);
+      }}
+    >
+      Cancel
+    </Button>
+  </div>
+</Modal>
     </div>
   );
 }
@@ -633,6 +1008,22 @@ useEffect(() => {
       toast(`User ${u.isActive!==false?'blocked':'unblocked'}`); load();
     } catch (e) { toast(e?.response?.data?.message||'Failed','error'); }
   };
+  const handleDelete = async (id) => {
+  if (!window.confirm('Delete this user?')) return;
+
+  try {
+    await usersAPI.delete(id);
+
+    toast('User deleted successfully');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Delete failed',
+      'error'
+    );
+  }
+};
 
   const cols = [
     { header:'User', render:r=><div style={{ display:'flex', alignItems:'center', gap:8 }}><div style={{ width:28, height:28, borderRadius:'50%', background:CLR.orangeL, color:CLR.orange, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:500 }}>{(r.name||r.Name||'?')[0]}</div><div><div style={{ fontWeight:500 }}>{r.name||r.Name||'—'}</div><div style={{ fontSize:11, color:CLR.text3 }}>{r.email||''}</div></div></div> },
@@ -643,7 +1034,39 @@ useEffect(() => {
     { header:'Lang',  render:r=><Badge color={r.language==='te'?'purple':'blue'}>{(r.language||r.preferredLanguage||'en').toUpperCase()}</Badge> },
     { header:'Joined',render:r=><span style={{ fontSize:11, color:CLR.text3 }}>{r.createdAt?new Date(r.createdAt).toLocaleDateString('en-IN'):'—'}</span> },
     { header:'Status',render:r=><StatusBadge status={r.isActive!==false?'ACTIVE':'Blocked'} /> },
-    { header:'',      render:r=><Button size="sm" variant={r.isActive!==false?'danger':'success'} onClick={() => toggleBlock(r)}>{r.isActive!==false?'Block':'Unblock'}</Button> },
+    {
+  header:'Action',
+  render:r =>
+    <div
+      style={{
+        display:'flex',
+        alignItems:'center',
+        gap:8
+      }}
+    >
+      <Button
+        size="sm"
+        variant={r.isActive!==false?'danger':'success'}
+        onClick={() => toggleBlock(r)}
+      >
+        {r.isActive!==false ? 'Block' : 'Unblock'}
+      </Button>
+
+      <button
+        onClick={() => handleDelete(r.id || r.Id)}
+        style={{
+          border:'none',
+          background:'transparent',
+          cursor:'pointer',
+          color:'#dc2626',
+          fontSize:'18px'
+        }}
+        title="Delete User"
+      >
+        <i className="ti ti-trash" />
+      </button>
+    </div>
+},
   ];
 
   return (
@@ -1230,15 +1653,11 @@ const load = useCallback(async () => {
   setError('');
 
   try {
-    console.log('BEFORE API');
 
     const res = await spAPI.list({ pageSize: 200 });
 
-    console.log('API RESPONSE', res);
 
     const data = unwrap(res);
-
-    console.log('UNWRAP DATA', data);
 
     setList(data);
   }
@@ -1630,15 +2049,49 @@ const deleteSP = async (s) => {
               </div>
             </td>
             <td>
-<Button
-  variant="warning"
-  size="sm"
-  onClick={() =>
-    navigate(`/admin/onboarding/sp/${s.id || s.Id}`)
-  }
->
-  Review Docs
-</Button>
+<td style={{ padding: 12 }}>
+  <div
+    style={{
+      display: 'flex',
+      gap: 8,
+      justifyContent: 'center'
+    }}
+  >
+    <button
+      onClick={() =>
+        navigate(`/admin/onboarding/sp/${s.Id || s.id}`)
+      }
+      style={{
+        padding: '6px 12px',
+        border: '1px solid #3b82f6',
+        borderRadius: '8px',
+        background: '#eff6ff',
+        color: '#1d4ed8',
+        cursor: 'pointer',
+        fontWeight: 500
+      }}
+    >
+      Upload Docs
+    </button>
+
+    <button
+      onClick={() =>
+        navigate(`/admin/onboarding/docs/sp?id=${s.Id || s.id}`)
+      }
+      style={{
+        padding: '6px 12px',
+        border: '1px solid #f59e0b',
+        borderRadius: '8px',
+        background: '#fff7ed',
+        color: '#b45309',
+        cursor: 'pointer',
+        fontWeight: 500
+      }}
+    >
+      Review Docs
+    </button>
+  </div>
+</td>
 </td>
           </tr>
         ))}

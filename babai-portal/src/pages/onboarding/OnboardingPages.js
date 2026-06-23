@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api, onboardAPI, spAPI, unwrap } from '../../api';
+import { vendorsAPI } from '../../api';
 import {
   Card, CardHeader, Table, StatusBadge, Badge, Button, Modal, Input,
   Select, FormRow, Textarea, ImageUpload, useToast, Alert, Spinner,
@@ -105,21 +106,26 @@ export function VendorOnboarding({ vendorId }) {
 
   const load = useCallback(async () => {
     if (!vendorId) return;
+    
     setLoading(true); setError('');
+    
     try {
       const [cl, ag, tp] = await Promise.all([
         onboardAPI.vendorChecklist(vendorId),
         onboardAPI.vendorAgreements(vendorId),
         onboardAPI.templates(),
       ]);
+      
       setChecklist(cl.data);
       setAgreements(ag.data || []);
       setTemplates(tp.data || []);
+      
     } catch (e) { setError(e?.response?.data?.message || 'Failed to load'); }
     finally { setLoading(false); }
   }, [vendorId]);
 
   useEffect(() => { load(); }, [load]);
+  
 
   const openUpload = (docItem) => { setActiveDoc(docItem); setForm({ docType: docItem.DocType, fileUrl: '', remarks: '' }); setShowUpload(true); };
 
@@ -547,6 +553,7 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
   const [selected,setSelected]= useState(null);
   const [rejForm, setRejForm] = useState({ remarks: '' });
   const { toast, ToastContainer } = useToast();
+  const spId = new URLSearchParams(window.location.search).get('id');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -555,9 +562,13 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
       const endpoint = type === 'vendor' ? '/vendors' : '/service-persons';
       const res = await api.get(endpoint, { params: { pageSize: 200 } });
       const entities = unwrap(res);
-
+const filteredEntities = spId
+  ? entities.filter(
+      e => String(e.Id || e.id) === String(spId)
+    )
+  : entities;
       // Load docs for each
-      const withDocs = await Promise.all(entities.map(async e => {
+      const withDocs = await Promise.all(filteredEntities.map(async e => {
         try {
           const id = e.id || e.Id;
           const docsRes = type === 'vendor'
@@ -609,12 +620,41 @@ export function DocumentReviewPanel({ type = 'vendor' }) {
     );
   }
 };
+const approveVendor = async (id) => {
+  try {
+    await vendorsAPI.approve(id);
+
+    toast('Vendor Approved ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
 
 const rejectServicePerson = async (id) => {
   try {
     await spAPI.reject(id);
 
     toast('Service Person Rejected ✓');
+
+    load();
+  } catch (e) {
+    toast(
+      e?.response?.data?.message || 'Failed',
+      'error'
+    );
+  }
+};
+
+const rejectVendor = async (id) => {
+  try {
+    await vendorsAPI.reject(id, 'Rejected by Admin');
+
+    toast('Vendor Rejected ✓');
 
     load();
   } catch (e) {
@@ -652,14 +692,15 @@ const rejectServicePerson = async (id) => {
 const id = entity.id || entity.Id;
 
 const name =
+  entity.BusinessName ||
   entity.businessName ||
-  entity.Name ||
-  entity.name ||
   entity.FullName ||
   entity.fullName ||
+  entity.Name ||
+  entity.name ||
   entity.UserName ||
   entity.userName ||
-  `SP #${id}`;
+  `${type === 'vendor' ? 'Vendor' : 'SP'} #${id}`;
         return (
           <Card key={id} style={{ marginBottom: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
@@ -691,6 +732,25 @@ const name =
       </Button>
     </>
   )}
+  {type === 'vendor' && (
+  <>
+    <Button
+      size="sm"
+      variant="success"
+      onClick={() => approveVendor(id)}
+    >
+      Approve Vendor
+    </Button>
+
+    <Button
+      size="sm"
+      variant="danger"
+      onClick={() => rejectVendor(id)}
+    >
+      Reject Vendor
+    </Button>
+  </>
+)}
 </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -49,7 +49,8 @@ export const dashAPI  = { admin:()=>g('/dashboard/admin'), vendor:()=>g('/dashbo
 // ── USERS ─────────────────────────────────────────────────────
 export const usersAPI = {
   list:(p)=>l('/users',p), get:(id)=>g(`/users/${id}`), create:(d)=>po('/users',d),
-  update:(id,d)=>pu(`/users/${id}`,d), block:(id)=>pu(`/users/${id}/block`), unblock:(id)=>pu(`/users/${id}/unblock`)
+  update:(id,d)=>pu(`/users/${id}`,d), block:(id)=>pu(`/users/${id}/block`), unblock:(id)=>pu(`/users/${id}/unblock`),
+  delete:(id)=>de(`/users/${id}`)
 };
 
 // ── VENDORS ───────────────────────────────────────────────────
@@ -61,7 +62,9 @@ export const vendorsAPI = {
   removeUser:(uid)=>de(`/vendors/my/users/${uid}`), payouts:(id)=>g(`/vendors/${id}/payouts`),
   bank:(d)=>pu('/vendors/my/bank',d), myOrders:(p)=>l('/vendors/my/orders',p),
   myProducts:(p)=>l('/vendors/my/products',p), createProduct:(d)=>po('/vendors/my/products',d),
-  updateProduct:(id,d)=>pu(`/vendors/my/products/${id}`,d)
+  updateProduct:(id,d)=>pu(`/vendors/my/products/${id}`,d),  update:(id,d)=>pu(`/vendors/${id}`,d),
+
+  delete:(id)=>de(`/vendors/${id}`),
 };
 
 // ── PLANS ─────────────────────────────────────────────────────

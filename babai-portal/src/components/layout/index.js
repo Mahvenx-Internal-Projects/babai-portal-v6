@@ -24,7 +24,7 @@ const ADMIN_NAV = [
   { group: 'Onboarding' },
   { path: '/admin/onboarding/docs/vendors',label: 'Vendor Doc Review',   icon: 'ti-file-check', badge: 'NEW' },
   { path: '/admin/onboarding/docs/sp',     label: 'SP Doc Review',       icon: 'ti-file-check', badge: 'NEW' },
-  { path: '/admin/onboarding/vendor',      label: 'Vendor Onboarding',   icon: 'ti-clipboard-list' },
+  { path: '/admin/onboarding/vendors',     label: 'Vendor Onboarding',   icon: 'ti-clipboard-list' },
   { path: '/admin/onboarding/sp',          label: 'SP Onboarding',       icon: 'ti-clipboard-list' },
 
   { group: 'CRM' },
