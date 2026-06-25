@@ -12,7 +12,8 @@ import { CategoriesPage, SubCategoriesPage } from './pages/admin/Categories';
 import ProductsPage from './pages/admin/Products';
 import { OrdersPage, BookingsPage, ServicesPage, VendorsPage, UsersPage, DeliveryBoysPage, ServicePersonsPage } from './pages/admin/PeoplePages';
 import { OffersPage, PromoCodesPage, VendorPlansPage, PincodesPage, TranslationsPage, SettingsPage, AuditLogsPage, AdminUsersPage } from './pages/admin/SystemPages';
-
+import SpOnboardingDashboard from './pages/onboarding/OnboardingDashboard';
+import VendorOnboardingDashboard from './pages/onboarding/VendorOnboardingDashboard';
 // Vendor
 import { VendorDashboard, VendorOrders, VendorProducts, VendorOffers, VendorDeliveryBoys, VendorTeam, VendorPayouts, VendorSubscription, VendorProfile, VendorBank } from './pages/vendor/VendorPages';
 
@@ -88,7 +89,22 @@ function AppRoutes() {
       {/* ── ONBOARDING ── */}
       <Route path="/admin/onboarding/vendor"        element={<ProtectedRoute allowedRoles={[...ALL_ADMIN,...ALL_STAFF]}><VendorOnboardingPage /></ProtectedRoute>} />
       <Route path="/admin/onboarding/vendor/:id"    element={<ProtectedRoute allowedRoles={[...ALL_ADMIN,...ALL_STAFF]}><VendorOnboardingPage /></ProtectedRoute>} />
-      <Route path="/admin/onboarding/sp"            element={<ProtectedRoute allowedRoles={[...ALL_ADMIN,...ALL_STAFF]}><SpOnboardingPage /></ProtectedRoute>} />
+     <Route
+  path="/admin/onboarding/sp"
+  element={
+    <ProtectedRoute allowedRoles={[...ALL_ADMIN,...ALL_STAFF]}>
+      <SpOnboardingDashboard />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/admin/onboarding/vendors"
+  element={
+    <ProtectedRoute allowedRoles={[...ALL_ADMIN, ...ALL_STAFF]}>
+      <VendorOnboardingDashboard />
+    </ProtectedRoute>
+  }
+/>
       <Route path="/admin/onboarding/sp/:id"        element={<ProtectedRoute allowedRoles={[...ALL_ADMIN,...ALL_STAFF]}><SpOnboardingPage /></ProtectedRoute>} />
       <Route path="/admin/onboarding/docs/vendors"  element={<ProtectedRoute allowedRoles={ALL_ADMIN}><DocumentReviewPanel type="vendor" /></ProtectedRoute>} />
       <Route path="/admin/onboarding/docs/sp"       element={<ProtectedRoute allowedRoles={ALL_ADMIN}><DocumentReviewPanel type="sp" /></ProtectedRoute>} />
